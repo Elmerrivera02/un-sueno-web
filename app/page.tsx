@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Image from 'next/image';
 
 export default function Home() {
   const [exploring, setExploring] = useState(false);
@@ -9,7 +10,10 @@ export default function Home() {
 
   useEffect(() => {
     if (!exploring) return;
-    const transition = window.setTimeout(() => router.push('/inicio.html'), 2850);
+    const transition = window.setTimeout(() => {
+      window.sessionStorage.setItem('ensueno-entry-transition', 'allowed');
+      router.push('/inicio.html');
+    }, 2850);
     return () => window.clearTimeout(transition);
   }, [exploring, router]);
 
@@ -25,7 +29,14 @@ export default function Home() {
               <span className="o-slot">
                 <span className="normal-o">o</span>
                 <span className="eye" aria-label="o">
-                  <span className="eye-core" />
+                  <Image
+                    className="eye-image"
+                    src="/images/i-man-iris.png"
+                    alt=""
+                    width={204}
+                    height={211}
+                    priority
+                  />
                 </span>
               </span>
               <span>m</span>
