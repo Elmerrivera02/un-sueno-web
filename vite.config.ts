@@ -1,4 +1,3 @@
-import tailwindcss from '@tailwindcss/postcss';
 import vinext from 'vinext';
 import { defineConfig } from 'vite';
 
@@ -19,11 +18,18 @@ export default defineConfig(async () => {
   process.env.WRANGLER_LOG_PATH ??= '.wrangler/logs';
   process.env.MINIFLARE_REGISTRY_PATH ??= '.wrangler/registry';
 
-  // Wrangler snapshots its log path while the Cloudflare plugin is imported.
-  const { cloudflare } = await import('@cloudflare/vite-plugin');
+  const isVercelBuild = Boolean(process.env.VERCEL) || process.env.NITRO_PRESET === 'vercel';
+
+  // Vercel needs Nitro output. Local development keeps the existing
+  // Cloudflare-backed vinext environment used by the project previews.
+  const deploymentPlugin = isVercelBuild
+    ? (await import('nitro/vite')).nitro()
+    : (await import('@cloudflare/vite-plugin')).cloudflare({
+        viteEnvironment: { name: 'rsc', childEnvironments: ['ssr'] },
+        config: localBindingConfig,
+      });
 
   return {
-    css: { postcss: { plugins: [tailwindcss()] } },
     server: {
       // Bind beyond localhost so VS Code Port Forwarding can reach the app.
       host: '0.0.0.0',
@@ -34,10 +40,7 @@ export default defineConfig(async () => {
     },
     plugins: [
       vinext(),
-      cloudflare({
-        viteEnvironment: { name: 'rsc', childEnvironments: ['ssr'] },
-        config: localBindingConfig,
-      }),
+      deploymentPlugin,
     ],
   };
 });
