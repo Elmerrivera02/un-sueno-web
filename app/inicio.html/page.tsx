@@ -47,6 +47,18 @@ const surveyInvitations = [
   },
 ] as const;
 
+const fictionalTestimonials = [
+  { alias: 'Luna, 22', title: 'La ciudad que cambiaba de lugar', text: 'Cada noche imaginaba una ciudad distinta antes de dormir. Las calles se movían, las casas cambiaban de color y yo sabía exactamente dónde encontrar a las personas que quería volver a ver.' },
+  { alias: 'M., 19', title: 'Una conversación pendiente', text: 'En mi mente continúo conversaciones que nunca ocurrieron. A veces encuentro las palabras que no pude decir y otras veces invento respuestas que me ayudan a comprender lo que sentía.' },
+  { alias: 'Nube, 25', title: 'El escenario invisible', text: 'Cuando escucho música aparece un escenario completo. Camino por mi habitación mientras la historia avanza y, durante unos minutos, siento que puedo interpretar cualquier versión de mí.' },
+  { alias: 'Sol, 21', title: 'El viaje de regreso', text: 'Imagino que regreso a lugares en los que fui feliz. No son exactamente iguales: tienen puertas nuevas, otros colores y personas que quizá nunca estuvieron allí, pero se sienten como un hogar.' },
+  { alias: 'Aster, 24', title: 'Historias entre clases', text: 'Una escena pequeña puede acompañarme durante semanas. Empieza en el transporte o durante una clase y va creciendo hasta convertirse en una historia con personajes, conflictos y finales alternativos.' },
+  { alias: 'K., 20', title: 'Cuando todo queda en silencio', text: 'Mis ensoñaciones aparecen cuando el día se queda quieto. Construyo habitaciones enormes y luminosas donde puedo ordenar mis pensamientos sin que nadie me interrumpa.' },
+  { alias: 'Mar, 27', title: 'La vida que ensayaba', text: 'Durante mucho tiempo imaginé futuros posibles para sentirme preparada. Algunos nunca sucedieron, pero ensayarlos me permitió reconocer qué decisiones realmente quería tomar.' },
+  { alias: 'Cielo, 23', title: 'Un personaje para cada emoción', text: 'Mis emociones se convierten en personajes. La tristeza habla despacio, la ansiedad corre sin detenerse y la esperanza siempre aparece al final para abrir una ventana.' },
+  { alias: 'R., 26', title: 'Volver al presente', text: 'A veces pierdo la noción del tiempo dentro de una historia imaginada. He aprendido a reconocer cuándo necesito hacer una pausa, respirar y regresar poco a poco a lo que sucede a mi alrededor.' },
+] as const;
+
 const ambientMessages: Record<Section, readonly string[]> = {
   Proyecto: [
     'Cada archivo guarda una pista. Mira despacio; algunas ideas aparecen cuando dejas de buscarlas.',
@@ -479,6 +491,7 @@ function TestimonialForm({ onMessage }: { onMessage: (message: string) => void }
 
 function TestimonialSection({ onMessage, highlightedFolder }: { onMessage: (message: string) => void; highlightedFolder: number }) {
   const [formOpen, setFormOpen] = useState(false);
+  const [selectedTestimonial, setSelectedTestimonial] = useState<number | null>(null);
 
   return (
     <div className={styles.testimonialsView}>
@@ -500,13 +513,33 @@ function TestimonialSection({ onMessage, highlightedFolder }: { onMessage: (mess
         </button>
       </div>
       <div className={styles.folderGrid}>
-        {Array.from({ length: 9 }, (_, index) => (
-          <button className={index === highlightedFolder ? styles.highlightedFolder : ''} key={index} type="button" onClick={() => onMessage(`Archivo ${String(index + 1).padStart(2,'0')}: “Soñé con una ciudad que cambiaba de lugar cada noche”.`)}>
+        {fictionalTestimonials.map((testimonial, index) => (
+          <button className={index === highlightedFolder ? styles.highlightedFolder : ''} key={testimonial.title} type="button" onClick={() => {
+            setFormOpen(false);
+            setSelectedTestimonial(index);
+            onMessage(`Archivo ${String(index + 1).padStart(2,'0')}: ${testimonial.title}.`);
+          }}>
             <i />
             <span>Archivo {String(index + 1).padStart(2,'0')}</span>
           </button>
         ))}
       </div>
+      {selectedTestimonial !== null && (
+        <div className={styles.modalLayer} role="dialog" aria-modal="true" aria-labelledby="archive-testimonial-title" onMouseDown={() => setSelectedTestimonial(null)}>
+          <article className={`${styles.modal} ${styles.archiveModal}`} onMouseDown={(event) => event.stopPropagation()}>
+            <div className={styles.testimonialModalBar}>
+              <span>Testimonio / archivo {String(selectedTestimonial + 1).padStart(2, '0')}</span>
+              <button type="button" onClick={() => setSelectedTestimonial(null)} aria-label="Cerrar testimonio">×</button>
+            </div>
+            <div className={styles.archiveContent}>
+              <span className={styles.formIndex}>Relato ficticio · {fictionalTestimonials[selectedTestimonial].alias}</span>
+              <h2 id="archive-testimonial-title">{fictionalTestimonials[selectedTestimonial].title}</h2>
+              <blockquote>“{fictionalTestimonials[selectedTestimonial].text}”</blockquote>
+              <button type="button" onClick={() => setSelectedTestimonial(null)}>Cerrar archivo</button>
+            </div>
+          </article>
+        </div>
+      )}
       {formOpen && (
         <div className={styles.modalLayer} role="dialog" aria-modal="true" aria-labelledby="testimonial-title" onMouseDown={() => setFormOpen(false)}>
           <div className={`${styles.modal} ${styles.testimonialModal}`} onMouseDown={(event) => event.stopPropagation()}>
