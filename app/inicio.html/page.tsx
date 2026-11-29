@@ -5,9 +5,11 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import styles from './inicio.module.css';
+import TransmediaSection from './TransmediaSection';
 
 const sections = ['Proyecto', 'Testimonio', 'Fanzine', 'Transmedia'] as const;
 type Section = (typeof sections)[number];
+type FanzineContent = { description: string; images: string[] };
 
 const surveyQuestions = [
   { text: '¿En qué medida la música activa tu ensoñación?' },
@@ -29,6 +31,21 @@ const surveyQuestions = [
 ] as const;
 
 const surveyValues = [20, 40, 60, 80, 100] as const;
+
+const surveyInvitations = [
+  {
+    title: 'Tu experiencia también forma parte del archivo.',
+    text: 'I-Man ha encontrado una señal que solo tú puedes completar. Responde la encuesta y deja una huella dentro de Ensueño.',
+  },
+  {
+    title: 'Hay preguntas que todavía siguen despiertas.',
+    text: 'La encuesta es breve y nos ayudará a comprender cómo aparecen tus momentos de ensoñación. ¿Quieres continuar?',
+  },
+  {
+    title: 'Antes de seguir, I-Man quiere escucharte.',
+    text: 'Dedica unos minutos a observar tu propia experiencia. Tus respuestas completarán otra parte de este recorrido.',
+  },
+] as const;
 
 const ambientMessages: Record<Section, readonly string[]> = {
   Proyecto: [
@@ -63,13 +80,17 @@ export default function Inicio() {
   const [surveyAnswers, setSurveyAnswers] = useState<(number | null)[]>(() => Array(surveyQuestions.length).fill(null));
   const [sound, setSound] = useState(false);
   const [distorting, setDistorting] = useState(false);
+  const [transmediaPlaybackOpen, setTransmediaPlaybackOpen] = useState(false);
   const [highlightedFolder, setHighlightedFolder] = useState(0);
   const [fanzineUnlocked, setFanzineUnlocked] = useState(false);
   const [fanzineGateOpen, setFanzineGateOpen] = useState(false);
   const [fanzinePassword, setFanzinePassword] = useState('');
   const [fanzineError, setFanzineError] = useState('');
+  const [fanzineContent, setFanzineContent] = useState<FanzineContent | null>(null);
+  const [fanzineLoading, setFanzineLoading] = useState(false);
   const [surveyPending, setSurveyPending] = useState(false);
   const [surveyReminderVisible, setSurveyReminderVisible] = useState(false);
+  const [surveyInvitationIndex, setSurveyInvitationIndex] = useState(0);
   const [message, setMessage] = useState('Bienvenid@. Soy I-Man, una entidad que contempla los sueños.');
   const introIsOpen = introStep <= surveyQuestions.length + 2;
 
@@ -87,7 +108,7 @@ export default function Inicio() {
   }, [router]);
 
   useEffect(() => {
-    if (introIsOpen) return;
+    if (introIsOpen || transmediaPlaybackOpen) return;
 
     let distortionTimeout: number | undefined;
     const distortionInterval = window.setInterval(() => {
@@ -100,7 +121,12 @@ export default function Inicio() {
       window.clearInterval(distortionInterval);
       if (distortionTimeout) window.clearTimeout(distortionTimeout);
     };
-  }, [introIsOpen]);
+  }, [introIsOpen, transmediaPlaybackOpen]);
+
+  const handlePlaybackChange = (playing: boolean) => {
+    if (playing) setDistorting(false);
+    setTransmediaPlaybackOpen(playing);
+  };
 
   useEffect(() => {
     if (contentPanelRef.current) {
@@ -116,7 +142,8 @@ export default function Inicio() {
       const shouldInviteToSurvey = surveyPending && messageCycleRef.current % 3 === 0;
 
       if (shouldInviteToSurvey) {
-        setMessage('Hay algo que todavía quisiera preguntarte. La encuesta es breve y tu experiencia puede completar este recorrido.');
+        setSurveyInvitationIndex((Math.floor(messageCycleRef.current / 3) - 1) % surveyInvitations.length);
+        setDistorting(false);
         setSurveyReminderVisible(true);
         return;
       }
@@ -153,7 +180,7 @@ export default function Inicio() {
   if (!entryValidated) return null;
 
   return (
-    <main className={`${styles.page} ${distorting && !introIsOpen ? styles.distorting : ''}`}>
+    <main className={`${styles.page} ${distorting && !introIsOpen && !transmediaPlaybackOpen ? styles.distorting : ''}`}>
       <div className={styles.noise} aria-hidden="true" />
       <div className={styles.glitchLayer} aria-hidden="true" />
       <header className={styles.header}>
@@ -192,24 +219,11 @@ export default function Inicio() {
       </aside>
 
       <section className={styles.stage}>
-        <div ref={contentPanelRef} className={styles.contentPanel}>{renderSection(active, setMessage, highlightedFolder)}</div>
+        <div ref={contentPanelRef} className={styles.contentPanel}>{renderSection(active, setMessage, highlightedFolder, handlePlaybackChange, fanzineContent)}</div>
         <Character />
         <div className={styles.speech}>
           <span className={styles.speaker}><i aria-hidden="true" />I-Man dice</span>
           <p>{message}</p>
-          {surveyPending && surveyReminderVisible ? (
-            <button
-              className={styles.surveyReminder}
-              type="button"
-              onClick={() => {
-                setSurveyReminderVisible(false);
-                setMessage('Buena decisión. Observa con atención y responde desde tu propia experiencia.');
-                setIntroStep(2);
-              }}
-            >
-              Realizar encuesta <span aria-hidden="true">→</span>
-            </button>
-          ) : null}
         </div>
       </section>
 
@@ -219,16 +233,16 @@ export default function Inicio() {
             <div className={styles.modalBar}>{introStep <= 1 ? 'Inicio / transmisión 001' : 'Encuesta / transmisión 002'}</div>
             {introStep === 0 ? (
               <div className={styles.modalBody}>
-                <span className={styles.modalIndex}>Archivo de bienvenida</span>
-                <h2 id="intro-title">Una puerta hacia<br />lo que imaginamos.</h2>
+                <span className={styles.modalIndex}>Hola de Nuevo</span>
+                <h2 id="intro-title">BIENVENIDO<br />AL MUNDO DE ENSUEÑO.</h2>
                 <p>Ensueño explora las ideas que aparecen cuando la realidad se mezcla con la imaginación. Aquí cada fragmento abre una forma diferente de mirar.</p>
                 <button type="button" onClick={() => { setDistorting(false); setIntroStep(1); }}>Siguiente</button>
               </div>
             ) : introStep === 1 ? (
               <div className={styles.modalBody}>
                 <span className={styles.modalIndex}>Encuesta opcional</span>
-                <h2 id="intro-title">¿Deseas realizar<br />la encuesta?</h2>
-                <p>Son 16 preguntas sobre tus experiencias de ensoñación durante el último mes. Puedes omitirla y continuar directamente hacia Ensueño.</p>
+                <h2 id="intro-title">¿Te animas<br />a responder?</h2>
+                <p>Es un cuestionario de 16 preguntas que explora la frecuencia, intensidad y características de la ensoñación desadaptativa. Descubre qué tanto se manifiesta en tu día a día.</p>
                 <div className={styles.modalChoices}>
                   <button type="button" onClick={() => setIntroStep(2)}>Sí, comenzar</button>
                   <button type="button" onClick={() => {
@@ -297,8 +311,17 @@ export default function Inicio() {
             })() : (
               <div className={`${styles.modalBody} ${styles.surveyComplete}`}>
                 <span className={styles.modalIndex}>Transmisión completada</span>
-                <h2 id="intro-title">Gracias por mirar hacia dentro.</h2>
-                <p>Has completado las 16 preguntas. Tus respuestas permanecen solamente en esta visita y no constituyen un diagnóstico.</p>
+                <h2 id="intro-title">Esto no termina aquí.</h2>
+                <p>Si llegaste hasta aquí por curiosidad, has completado el recorrido. Puedes continuar explorando las demás ventanas de Ensueño.</p>
+                <p>Pero si alguna de estas preguntas resonó contigo y sospechas que podrías estar experimentando ensoñación desadaptativa, existen otros caminos por recorrer. Te dejamos algunas rutas de orientación y espacios de atención para comprender mejor lo que estás viviendo.</p>
+                <aside className={styles.supportRoutes} aria-label="Canales gratuitos de orientación en salud mental">
+                  <a className={styles.supportPrimary} href="tel:113"><strong>Línea 113, opción 5</strong></a>
+                  <span>Orientación gratuita en salud mental, disponible las 24 horas.</span>
+                  <div>
+                    <a href="https://wa.me/51955557000" target="_blank" rel="noreferrer"><b>WhatsApp:</b> 955 557 000</a>
+                    <a href="tg://resolve?phone=51952842623"><b>Telegram:</b> 952 842 623</a>
+                  </div>
+                </aside>
                 <button type="button" onClick={() => {
                   setDistorting(false);
                   setSurveyPending(false);
@@ -312,24 +335,42 @@ export default function Inicio() {
         </div>
       )}
 
+      {surveyPending && surveyReminderVisible && !introIsOpen && (
+        <div className={styles.modalLayer} role="dialog" aria-modal="true" aria-labelledby="survey-invitation-title" onMouseDown={() => setSurveyReminderVisible(false)}>
+          <div className={`${styles.modal} ${styles.surveyInvitation}`} onMouseDown={(event) => event.stopPropagation()}>
+            <div className={styles.modalBar}>I-Man / señal pendiente</div>
+            <div className={styles.modalBody}>
+              <span className={styles.modalIndex}>Encuesta opcional</span>
+              <h2 id="survey-invitation-title">{surveyInvitations[surveyInvitationIndex].title}</h2>
+              <p>{surveyInvitations[surveyInvitationIndex].text}</p>
+              <div className={styles.modalChoices}>
+                <button type="button" onClick={() => setSurveyReminderVisible(false)}>Seguir explorando</button>
+                <button className={styles.primaryAction} type="button" onClick={() => {
+                  setSurveyReminderVisible(false);
+                  setMessage('Buena decisión. Observa con atención y responde desde tu propia experiencia.');
+                  setIntroStep(2);
+                }}>Realizar encuesta</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {fanzineGateOpen && (
         <div className={styles.modalLayer} role="dialog" aria-modal="true" aria-labelledby="fanzine-lock-title" onMouseDown={() => setFanzineGateOpen(false)}>
           <div className={`${styles.modal} ${styles.fanzineGate}`} onMouseDown={(event) => event.stopPropagation()}>
             <div className={styles.modalBar}>Fanzine / archivo restringido</div>
-            <form className={styles.fanzineGateBody} onSubmit={(event) => {
+            <form className={styles.fanzineGateBody} onSubmit={async (event) => {
               event.preventDefault();
-
-              if (fanzinePassword !== '1234') {
-                setFanzineError('La contraseña no es correcta. Inténtalo nuevamente.');
-                return;
-              }
-
-              setFanzineUnlocked(true);
-              setFanzineGateOpen(false);
-              setFanzinePassword('');
+              setFanzineLoading(true);
               setFanzineError('');
-              setActive('Fanzine');
-              setMessage('Acceso concedido. El mapa del fanzine acaba de revelarse.');
+              const response = await fetch('/api/fanzine/unlock', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: fanzinePassword }) }).catch(() => null);
+              const result = await response?.json().catch(() => null) as (FanzineContent & { error?: string }) | null;
+              setFanzineLoading(false);
+              if (!response?.ok || !result) { setFanzineError(result?.error ?? 'No se pudo validar el acceso.'); return; }
+              setFanzineContent({ description: result.description, images: result.images });
+              setFanzineUnlocked(true); setFanzineGateOpen(false); setFanzinePassword(''); setActive('Fanzine');
+              setMessage('Acceso concedido. Los fragmentos del Fanzine acaban de revelarse.');
             }}>
               <div className={styles.gateLock} aria-hidden="true">
                 <svg viewBox="0 0 64 64"><rect x="12" y="27" width="40" height="29" rx="6" /><path d="M21 27v-8a11 11 0 0 1 22 0v8" /><circle cx="32" cy="40" r="4" /><path d="M32 44v5" /></svg>
@@ -341,18 +382,16 @@ export default function Inicio() {
               <input
                 id="fanzine-password"
                 type="password"
-                inputMode="numeric"
                 autoComplete="off"
-                maxLength={4}
                 autoFocus
                 value={fanzinePassword}
-                onChange={(event) => { setFanzinePassword(event.target.value.replace(/\D/g, '')); setFanzineError(''); }}
-                placeholder="• • • •"
+                onChange={(event) => { setFanzinePassword(event.target.value); setFanzineError(''); }}
+                placeholder="Contraseña"
               />
               <div className={styles.gateError} aria-live="polite">{fanzineError}</div>
               <div className={styles.gateActions}>
                 <button type="button" onClick={() => setFanzineGateOpen(false)}>Cancelar</button>
-                <button className={styles.primaryAction} type="submit" disabled={fanzinePassword.length !== 4}>Desbloquear</button>
+                <button className={styles.primaryAction} type="submit" disabled={!fanzinePassword.trim() || fanzineLoading}>{fanzineLoading ? 'Validando…' : 'Desbloquear'}</button>
               </div>
             </form>
           </div>
@@ -415,8 +454,8 @@ function TestimonialForm({ onMessage }: { onMessage: (message: string) => void }
         <input name="email" type="email" autoComplete="email" maxLength={160} required placeholder="tu@correo.com" />
       </label>
       <label>
-        Nombre completo
-        <input name="fullName" type="text" autoComplete="name" minLength={3} maxLength={100} required placeholder="Nombres y apellidos" />
+        Apodo
+        <input name="fullName" type="text" autoComplete="name" minLength={3} maxLength={100} required placeholder="Apodo" />
       </label>
       <label>
         Testimonio
@@ -478,8 +517,8 @@ function TestimonialSection({ onMessage, highlightedFolder }: { onMessage: (mess
             <div className={styles.testimonialModalBody}>
               <div className={styles.testimonialInvite}>
                 <span className={styles.formIndex}>Comparte tu archivo</span>
-                <h2 id="testimonial-title">Déjanos tu experiencia</h2>
-                <p>Escribe aquello que soñaste o imaginaste. El mensaje llegará de manera privada al equipo administrador.</p>
+                <h2 id="testimonial-title">¿Has ensoñado?</h2>
+                <p>Comparte tu ensoñación con nosotros. El mensaje llegará de manera privada. Si lo deseas, tu experiencia podrá ser leída por otros visitantes de Ensueño.</p>
               </div>
               <TestimonialForm onMessage={onMessage} />
             </div>
@@ -490,9 +529,14 @@ function TestimonialSection({ onMessage, highlightedFolder }: { onMessage: (mess
   );
 }
 
-function renderSection(active: Section, setMessage: (message: string) => void, highlightedFolder: number) {
-  if (active === 'Proyecto') return <div className={styles.projectView}><span className={styles.index}>01 / Proyecto</span><h1>¿Quiénes<br />somos?</h1><p>Ensueño es una experiencia digital dedicada a observar cómo nacen las ideas, cómo se transforman y qué historias dejan detrás.</p><p>Nuestro objetivo es convertir pensamientos fugaces en relatos visuales que puedan recorrerse.</p></div>;
+function renderSection(active: Section, setMessage: (message: string) => void, highlightedFolder: number, onPlaybackChange: (playing: boolean) => void, fanzineContent: FanzineContent | null) {
+  if (active === 'Proyecto') return <div className={styles.projectView}>
+    <span className={styles.index}>01 / Proyecto</span>
+    <h1>¿Qué es la<br />ensoñación<br />desadaptativa?</h1>
+    <p>La ensoñación desadaptativa es un fenómeno psicológico que reconstruye la realidad en sus mentes, creando mundos imaginarios con historias tan elaboradas que pueden resultar difíciles de abandonar. Eli Somer, psicólogo clínico que propuso el término en 2002, estudió cómo estas fantasías sirven como vía de escape de lo que no podemos afrontar hasta que interfiere con nuestra vida cotidiana.</p>
+    <p>En un país donde la salud mental aún parece ocupar un segundo plano, ciertos fenómenos continúan existiendo incluso sin ser nombrados. Mientras tanto, hay quienes habitan estos mundos en silencio, sin saber que no son los únicos.</p>
+  </div>;
   if (active === 'Testimonio') return <TestimonialSection onMessage={setMessage} highlightedFolder={highlightedFolder} />;
-  if (active === 'Fanzine') return <div className={styles.fanzineView}><span className={styles.index}>03 / Fanzine</span><h1>Encuentra el<br />fragmento.</h1><p>Selecciona un punto para revelar una pieza de la edición limitada.</p><div className={styles.fanzineArchive}><figure className={styles.fanzineImage}><Image src="/images/i-man-iris.png" alt="Fragmento visual del archivo Fanzine" width={204} height={211} /><figcaption>Imagen / fragmento 001</figcaption></figure><div className={styles.map} aria-label="Mapa interactivo del fanzine">{[18,36,52,68,82].map((left,index) => <button key={left} style={{ left: `${left}%`, top: `${28 + (index % 3) * 20}%` }} type="button" aria-label={`Fragmento ${index + 1}`} onClick={() => setMessage(`Encontraste el fragmento ${index + 1} del fanzine.`)} />)}</div></div></div>;
-  return <div className={styles.transmediaView}><span className={styles.index}>04 / Transmedia</span><h1>Historias en<br />movimiento.</h1><div className={styles.mediaGrid}>{['Algo le pasa a Kiara', 'Bitácora de un sueño', 'La habitación violeta'].map((title, index) => <button key={title} type="button" onClick={() => setMessage(`Reproduciendo fragmento ${index + 1}: ${title}.`)}><i aria-hidden="true">▶</i><strong>{title}</strong><span>Experiencia {String(index + 1).padStart(2,'0')}</span></button>)}</div></div>;
+  if (active === 'Fanzine') return <div className={styles.fanzineView}><span className={styles.index}>03 / Fanzine</span><h1>Encuentra el<br />fragmento.</h1><p>{fanzineContent?.description ?? 'Selecciona un punto para revelar una pieza de la edición limitada.'}</p><div className={styles.fanzineArchive}><div className={styles.fanzineGallery}>{(fanzineContent?.images ?? []).map((src, index) => <figure className={styles.fanzineImage} key={src}><Image src={src} alt={`Fragmento visual ${index + 1} del Fanzine`} width={720} height={480} unoptimized /><figcaption>Imagen / fragmento {String(index + 1).padStart(3, '0')}</figcaption></figure>)}</div><div className={styles.map} aria-label="Mapa interactivo del fanzine">{[18,36,52,68,82].map((left,index) => <button key={left} style={{ left: `${left}%`, top: `${28 + (index % 3) * 20}%` }} type="button" aria-label={`Fragmento ${index + 1}`} onClick={() => setMessage(`Encontraste el fragmento ${index + 1} del fanzine.`)} />)}</div></div></div>;
+  return <TransmediaSection onMessage={setMessage} onPlaybackChange={onPlaybackChange} />;
 }
