@@ -4,6 +4,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { FormEvent, useEffect, useRef, useState } from 'react';
+import iManClean from '../../IMAN_SIN_GLITCH.png';
 import styles from './inicio.module.css';
 import TransmediaSection from './TransmediaSection';
 
@@ -232,7 +233,7 @@ export default function Inicio() {
 
       <section className={styles.stage}>
         <div ref={contentPanelRef} className={styles.contentPanel}>{renderSection(active, setMessage, highlightedFolder, handlePlaybackChange, fanzineContent)}</div>
-        <Character />
+        <Character glitching={distorting && !introIsOpen && !transmediaPlaybackOpen} />
         <div className={styles.speech}>
           <span className={styles.speaker}><i aria-hidden="true" />I-Man dice</span>
           <p>{message}</p>
@@ -413,16 +414,22 @@ export default function Inicio() {
   );
 }
 
-function Character() {
+function Character({ glitching }: { glitching: boolean }) {
   return (
-    <div className={styles.character}>
+    <div className={`${styles.character} ${glitching ? styles.characterGlitching : ''}`}>
       <Image
-        className={styles.characterImage}
-        src="/images/i-man-transparent.png"
+        className={`${styles.characterImage} ${styles.characterImageClean}`}
+        src={iManClean}
         alt="I-Man, personaje de Ensueño"
+        priority
+      />
+      <Image
+        className={`${styles.characterImage} ${styles.characterImageGlitch}`}
+        src="/images/i-man-transparent.png"
+        alt=""
+        aria-hidden="true"
         width={948}
         height={1957}
-        priority
       />
     </div>
   );
