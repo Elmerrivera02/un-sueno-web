@@ -49,6 +49,10 @@
 .rowActions input { width: 13rem; }
 .rowActions .danger { border-color: #9a6060; color: #823d3d; }
 .fanzineLayout { display: grid; grid-template-columns: minmax(24rem,31rem) minmax(0,1fr); align-items: start; gap: clamp(1.5rem,3vw,3rem); width: min(100%,92rem); margin: 1.75rem auto 0; }
+.archiveAdminLayout { display: grid; grid-template-columns: minmax(24rem,31rem) minmax(0,1fr); align-items: start; gap: clamp(1.5rem,3vw,3rem); width: min(100%,92rem); margin: 1rem auto 0; }
+.archiveAdminLayout .editor { gap: .38rem; padding: .85rem 1rem; }
+.archiveAdminLayout .editor textarea { min-height: 5.5rem; max-height: 8rem; }
+.archiveAdminLayout .primary { margin-top: .15rem; }
 .fanzineEditor { width: 100%; }
 .eyebrow { color: #557273; font-size: .58rem; font-weight: 800; letter-spacing: .15em; text-transform: uppercase; }
 .imageInputs { display: grid; gap: .7rem; }
@@ -61,6 +65,6 @@
 .previewGrid img { display: block; width: 100%; aspect-ratio: 4/3; object-fit: cover; }
 .previewGrid figcaption { padding: .75rem; border-top: 1px solid #789393; color: #e5efeb; font-size: .58rem; letter-spacing: .12em; text-transform: uppercase; }
 @media (max-width: 1050px) { .layout { grid-template-columns: minmax(22rem,26rem) minmax(0,1fr); gap: 1.5rem; } .fieldGrid { grid-template-columns: 1fr; } .rowActions { align-items: stretch; flex-direction: column; } .rowActions input { width: 100%; } }
-@media (max-width: 900px) { .fanzineLayout { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .fanzineLayout,.archiveAdminLayout { grid-template-columns: 1fr; } }
 @media (max-width: 760px) { .page header,.videoRow { align-items: stretch; flex-direction: column; } .page header h1 { font-size: clamp(2.35rem,12vw,3.4rem); } .headerActions { width: 100%; } .headerActions a,.headerActions button { flex: 1; } .layout { grid-template-columns: 1fr; } .editor,.catalogue { width: 100%; } .adminNav button { min-height: 3.4rem; font-size: .68rem; } }
 @media (max-width: 520px) { .fieldGrid,.publishPanel { grid-template-columns: 1fr; } .primary { width: 100%; } }

@@ -4,13 +4,13 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { FormEvent, useEffect, useRef, useState } from 'react';
-import iManClean from '../../IMAN_SIN_GLITCH.png';
 import styles from './inicio.module.css';
 import TransmediaSection from './TransmediaSection';
 
-const sections = ['Proyecto', 'Testimonio', 'Fanzine', 'Transmedia'] as const;
+const sections = ['Proyecto', 'Archivos', 'Transmedia'] as const;
 type Section = (typeof sections)[number];
-type FanzineContent = { description: string; images: string[] };
+type PublicArchive = { id: string; title: string; alias: string; sort_order: number; created_at: string };
+type OpenArchive = PublicArchive & { testimony: string };
 
 const surveyQuestions = [
   { text: '¿En qué medida la música activa tu ensoñación?' },
@@ -33,6 +33,21 @@ const surveyQuestions = [
 
 const surveyValues = [20, 40, 60, 80, 100] as const;
 
+const surveyCompanionMessages = [
+  'No hay una respuesta correcta. Elige el porcentaje que mejor represente tu experiencia.',
+  'Tómate un momento. Piensa en lo que ocurre normalmente, no solo en un día particular.',
+  'Puedes avanzar a tu ritmo. I-Man guardará cada respuesta dentro de este recorrido.',
+  'Observa la pregunta con calma y marca la opción que sientas más cercana.',
+] as const;
+
+const archivePositions = [
+  { x: 10, y: 16.7, column: 1, row: 1 }, { x: 30, y: 16.7, column: 2, row: 1 },
+  { x: 70, y: 16.7, column: 4, row: 1 }, { x: 90, y: 16.7, column: 5, row: 1 },
+  { x: 90, y: 50, column: 5, row: 2 }, { x: 90, y: 83.3, column: 5, row: 3 },
+  { x: 70, y: 83.3, column: 4, row: 3 }, { x: 30, y: 83.3, column: 2, row: 3 },
+  { x: 10, y: 83.3, column: 1, row: 3 }, { x: 10, y: 50, column: 1, row: 2 },
+] as const;
+
 const surveyInvitations = [
   {
     title: 'Tu experiencia también forma parte del archivo.',
@@ -48,33 +63,16 @@ const surveyInvitations = [
   },
 ] as const;
 
-const fictionalTestimonials = [
-  { alias: 'Luna, 22', title: 'La ciudad que cambiaba de lugar', text: 'Cada noche imaginaba una ciudad distinta antes de dormir. Las calles se movían, las casas cambiaban de color y yo sabía exactamente dónde encontrar a las personas que quería volver a ver.' },
-  { alias: 'M., 19', title: 'Una conversación pendiente', text: 'En mi mente continúo conversaciones que nunca ocurrieron. A veces encuentro las palabras que no pude decir y otras veces invento respuestas que me ayudan a comprender lo que sentía.' },
-  { alias: 'Nube, 25', title: 'El escenario invisible', text: 'Cuando escucho música aparece un escenario completo. Camino por mi habitación mientras la historia avanza y, durante unos minutos, siento que puedo interpretar cualquier versión de mí.' },
-  { alias: 'Sol, 21', title: 'El viaje de regreso', text: 'Imagino que regreso a lugares en los que fui feliz. No son exactamente iguales: tienen puertas nuevas, otros colores y personas que quizá nunca estuvieron allí, pero se sienten como un hogar.' },
-  { alias: 'Aster, 24', title: 'Historias entre clases', text: 'Una escena pequeña puede acompañarme durante semanas. Empieza en el transporte o durante una clase y va creciendo hasta convertirse en una historia con personajes, conflictos y finales alternativos.' },
-  { alias: 'K., 20', title: 'Cuando todo queda en silencio', text: 'Mis ensoñaciones aparecen cuando el día se queda quieto. Construyo habitaciones enormes y luminosas donde puedo ordenar mis pensamientos sin que nadie me interrumpa.' },
-  { alias: 'Mar, 27', title: 'La vida que ensayaba', text: 'Durante mucho tiempo imaginé futuros posibles para sentirme preparada. Algunos nunca sucedieron, pero ensayarlos me permitió reconocer qué decisiones realmente quería tomar.' },
-  { alias: 'Cielo, 23', title: 'Un personaje para cada emoción', text: 'Mis emociones se convierten en personajes. La tristeza habla despacio, la ansiedad corre sin detenerse y la esperanza siempre aparece al final para abrir una ventana.' },
-  { alias: 'R., 26', title: 'Volver al presente', text: 'A veces pierdo la noción del tiempo dentro de una historia imaginada. He aprendido a reconocer cuándo necesito hacer una pausa, respirar y regresar poco a poco a lo que sucede a mi alrededor.' },
-] as const;
-
 const ambientMessages: Record<Section, readonly string[]> = {
   Proyecto: [
     'Cada archivo guarda una pista. Mira despacio; algunas ideas aparecen cuando dejas de buscarlas.',
     'Este universo nació entre recuerdos, imágenes y preguntas que todavía siguen despiertas.',
     'No todo lo que ves tiene una sola lectura. Elige un fragmento y construye la tuya.',
   ],
-  Testimonio: [
+  Archivos: [
     'Cada carpeta pertenece a una voz distinta. Abre una y escucha lo que soñó.',
     'Los testimonios convierten experiencias privadas en rastros compartidos.',
     'Tal vez una de estas historias se parezca más a la tuya de lo que imaginas.',
-  ],
-  Fanzine: [
-    'El mapa no revela todo de inmediato. Prueba otro punto y sigue la señal.',
-    'Cada fragmento forma parte de una edición que solo existe cuando la recorres.',
-    'Observa los detalles: el siguiente hallazgo puede estar donde menos lo esperas.',
   ],
   Transmedia: [
     'Estas historias cambian cuando pasan de la imagen al sonido y al movimiento.',
@@ -89,18 +87,13 @@ export default function Inicio() {
   const messageCycleRef = useRef(0);
   const [entryValidated, setEntryValidated] = useState(false);
   const [active, setActive] = useState<Section>('Proyecto');
+  const [contentOpen, setContentOpen] = useState(false);
   const [introStep, setIntroStep] = useState(0);
   const [surveyAnswers, setSurveyAnswers] = useState<(number | null)[]>(() => Array(surveyQuestions.length).fill(null));
   const [sound, setSound] = useState(false);
   const [distorting, setDistorting] = useState(false);
   const [transmediaPlaybackOpen, setTransmediaPlaybackOpen] = useState(false);
   const [highlightedFolder, setHighlightedFolder] = useState(0);
-  const [fanzineUnlocked, setFanzineUnlocked] = useState(false);
-  const [fanzineGateOpen, setFanzineGateOpen] = useState(false);
-  const [fanzinePassword, setFanzinePassword] = useState('');
-  const [fanzineError, setFanzineError] = useState('');
-  const [fanzineContent, setFanzineContent] = useState<FanzineContent | null>(null);
-  const [fanzineLoading, setFanzineLoading] = useState(false);
   const [surveyPending, setSurveyPending] = useState(false);
   const [surveyReminderVisible, setSurveyReminderVisible] = useState(false);
   const [surveyInvitationIndex, setSurveyInvitationIndex] = useState(0);
@@ -171,23 +164,21 @@ export default function Inicio() {
   }, [active, introIsOpen, surveyPending]);
 
   const chooseSection = (section: Section) => {
-    if (section === 'Fanzine' && !fanzineUnlocked) {
-      setFanzinePassword('');
-      setFanzineError('');
-      setFanzineGateOpen(true);
-      return;
-    }
-
     const copy: Record<Section, string> = {
       Proyecto: 'Aquí conocerás el origen de este universo y la idea que lo mantiene despierto.',
-      Testimonio: 'Abre una carpeta y descubre aquello que otras personas soñaron.',
-      Fanzine: 'Explora el mapa y encuentra fragmentos de una publicación escondida.',
+      Archivos: 'Abre la carpeta y descubre los testimonios protegidos que contiene.',
       Transmedia: 'Historias que se expanden entre imagen, sonido, texto y movimiento.',
     };
-    if (section === active) return;
-    setActive(section);
-    setMessage(copy[section]);
+    if (section !== active) {
+      setActive(section);
+      setMessage(copy[section]);
+    }
     setSurveyReminderVisible(false);
+    setContentOpen(true);
+  };
+
+  const turnSurveyPage = (direction: 1 | -1) => {
+    setIntroStep((current) => Math.max(1, current + direction));
   };
 
   if (!entryValidated) return null;
@@ -198,25 +189,45 @@ export default function Inicio() {
       <div className={styles.glitchLayer} aria-hidden="true" />
       <header className={styles.header}>
         <Link className={styles.logo} href="/" aria-label="Volver a la portada">
-          <span className={styles.logoDream} data-text="ensueño.">ensueño.</span><span>com</span>
+          <span className={styles.logoTopline}>
+            <span className={styles.logoDream} data-text="ensueñ">ensueñ</span>
+            <Image className={styles.logoIris} src="/images/ensueno-pixel-iris-transparent.png" alt="" width={1254} height={1254} priority />
+          </span>
+          <span className={styles.logoCom}>com</span>
         </Link>
         <nav className={styles.nav} aria-label="Navegación principal">
           {sections.map((section) => (
-            <button key={section} className={active === section ? styles.activeNav : ''} type="button" onClick={() => chooseSection(section)}>
-              <span>{section}</span>
-              {section === 'Fanzine' && !fanzineUnlocked ? (
-                <svg className={styles.navLock} aria-label="Contenido bloqueado" viewBox="0 0 24 24" role="img">
-                  <rect x="5" y="10" width="14" height="10" rx="2" />
-                  <path d="M8 10V7a4 4 0 0 1 8 0v3" />
-                  <circle cx="12" cy="15" r="1.2" />
-                </svg>
-              ) : null}
+            <button
+              key={section}
+              className={active === section ? styles.activeNav : ''}
+              type="button"
+              onClick={() => chooseSection(section)}
+              aria-current={active === section ? 'page' : undefined}
+            >
+              <i className={styles.desktopFolder} aria-hidden="true" />
+              <span className={styles.folderLabel}>{section}</span>
             </button>
           ))}
         </nav>
         <Link className={styles.backHome} href="/" aria-label="Volver a la pantalla inicial">
           <span aria-hidden="true">←</span> Volver al inicio
         </Link>
+        {!contentOpen && (
+          <>
+            <Image
+              className={styles.desktopIrisLarge}
+              src="/images/ensueno-pixel-iris-transparent.png"
+              alt=""
+              aria-hidden="true"
+              width={1254}
+              height={1254}
+              priority
+            />
+            <div className={styles.desktopWelcomeBubble} aria-hidden="true">
+              Selecciona una carpeta para comenzar.
+            </div>
+          </>
+        )}
       </header>
 
       <aside className={styles.socials} aria-label="Redes y sonido">
@@ -231,18 +242,25 @@ export default function Inicio() {
         <a className={styles.socialLink} href="#youtube" aria-label="YouTube"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M8.051 1.999h.089c.822.003 4.987.033 6.11.335a2.01 2.01 0 0 1 1.415 1.42C15.99 5.014 16 7.45 16 7.68c-.001.194-.01 2.766-.335 4.003a2.01 2.01 0 0 1-1.415 1.42c-1.16.312-5.569.334-6.18.335h-.142c-.611-.001-5.02-.023-6.18-.335a2.01 2.01 0 0 1-1.415-1.419C.01 10.46 0 7.893 0 7.68c.002-.215.01-2.666.335-3.926a2.01 2.01 0 0 1 1.415-1.42C2.91 2.022 7.32 2 7.93 2zm-1.65 3.21v4.818l4.156-2.408z" /></svg></a>
       </aside>
 
-      <section className={styles.stage}>
-        <div ref={contentPanelRef} className={styles.contentPanel}>{renderSection(active, setMessage, highlightedFolder, handlePlaybackChange, fanzineContent)}</div>
-        <Character glitching={distorting && !introIsOpen && !transmediaPlaybackOpen} />
-        <div className={styles.speech}>
-          <span className={styles.speaker}><i aria-hidden="true" />I-Man dice</span>
-          <p>{message}</p>
-        </div>
-      </section>
+      {contentOpen && (
+        <section className={`${styles.stage} ${active === 'Archivos' ? styles.archiveStage : ''}`} role="dialog" aria-modal="true" aria-label={`Carpeta ${active}`}>
+          <div className={styles.contentWindowBar}>
+            <span>Ensueño / {active}</span>
+            <button type="button" onClick={() => setContentOpen(false)} aria-label="Cerrar carpeta">×</button>
+          </div>
+          {active === 'Archivos' && <button className={styles.archiveStageClose} type="button" onClick={() => setContentOpen(false)}>← Volver a las carpetas</button>}
+          <div ref={contentPanelRef} className={styles.contentPanel}>{renderSection(active, setMessage, highlightedFolder, handlePlaybackChange)}</div>
+          {active !== 'Archivos' && <Character glitching={distorting && !introIsOpen && !transmediaPlaybackOpen} />}
+          {active !== 'Archivos' && <div className={styles.speech}>
+            <span className={styles.speaker}><i aria-hidden="true" />I-Man dice</span>
+            <p>{message}</p>
+          </div>}
+        </section>
+      )}
 
       {introStep <= surveyQuestions.length + 2 && (
         <div className={styles.modalLayer} role="dialog" aria-modal="true" aria-labelledby="intro-title">
-          <div className={`${styles.modal} ${introStep > 0 ? styles.surveyModal : ''}`}>
+          <div key={introStep} className={`${styles.modal} ${introStep > 0 ? styles.surveyModal : ''} ${introStep <= 1 ? styles.surveyPromptModal : ''} ${introStep === 0 ? styles.welcomePaperModal : ''} ${introStep >= 2 && introStep <= surveyQuestions.length + 1 ? styles.surveyQuestionModal : ''} ${introStep === surveyQuestions.length + 2 ? styles.surveyFinalModal : ''}`}>
             <div className={styles.modalBar}>{introStep <= 1 ? 'Inicio / transmisión 001' : 'Encuesta / transmisión 002'}</div>
             {introStep === 0 ? (
               <div className={styles.modalBody}>
@@ -269,80 +287,110 @@ export default function Inicio() {
               </div>
             ) : introStep <= surveyQuestions.length + 1 ? (() => {
               const questionIndex = introStep - 2;
-              const questionNumber = introStep - 1;
               const question = surveyQuestions[questionIndex];
               const answer = surveyAnswers[questionIndex];
 
-              return (
-                <div className={`${styles.modalBody} ${styles.surveyBody}`}>
-                  <div className={styles.surveyProgress} aria-label={`Pregunta ${questionNumber} de ${surveyQuestions.length}`}>
-                    <span>Pregunta {String(questionNumber).padStart(2, '0')} / {surveyQuestions.length}</span>
-                    <i style={{ width: `${(questionNumber / surveyQuestions.length) * 100}%` }} />
-                  </div>
-                  <span className={styles.modalIndex}>Escala MDS-16 · Último mes</span>
-                  <h2 id="intro-title">{question.text}</h2>
-                  <div className={styles.surveySlider}>
-                    <output htmlFor={`survey-answer-${questionIndex}`} aria-live="polite">
-                      {answer === null ? 'Mueve la barra' : `${answer}%`}
-                    </output>
-                    <input
-                      id={`survey-answer-${questionIndex}`}
-                      type="range"
-                      min="20"
-                      max="100"
-                      step="20"
-                      value={answer ?? 20}
-                      aria-label={`Respuesta a la pregunta ${questionNumber}`}
-                      aria-valuetext={answer === null ? 'Sin seleccionar' : `${answer} por ciento`}
-                      style={{ background: `linear-gradient(to right, #1e5b5c 0%, #1e5b5c ${answer === null ? 0 : ((answer - 20) / 80) * 100}%, #d2dbd7 ${answer === null ? 0 : ((answer - 20) / 80) * 100}%, #d2dbd7 100%)` }}
-                      onPointerDown={(event) => {
-                        const value = Number(event.currentTarget.value);
-                        setSurveyAnswers((current) => current.map((item, index) => index === questionIndex ? value : item));
-                      }}
-                      onChange={(event) => {
-                        const value = Number(event.currentTarget.value);
-                        setSurveyAnswers((current) => current.map((item, index) => index === questionIndex ? value : item));
-                      }}
-                    />
-                    <div className={styles.surveyTicks} aria-hidden="true">
-                      {surveyValues.map((value) => <span key={value}>{value}%</span>)}
+              const renderQuestion = (
+                index: number,
+                currentQuestion: (typeof surveyQuestions)[number],
+                currentAnswer: number | null,
+              ) => {
+                const number = index + 1;
+                return (
+                  <div className={`${styles.modalBody} ${styles.surveyBody} ${styles.surveyPaperBody}`}>
+                    <div className={styles.surveyProgress} aria-label={`Pregunta ${number} de ${surveyQuestions.length}`}>
+                      <span>Pregunta {number} / {surveyQuestions.length}</span>
+                      <i style={{ width: `${(number / surveyQuestions.length) * 100}%` }} />
+                    </div>
+                    <h2 id="intro-title" className={currentQuestion.text.length > 82 ? styles.surveyQuestionLong : ''}>{currentQuestion.text}</h2>
+                    <div className={styles.surveyPaperOptions} role="group" aria-label={`Respuesta a la pregunta ${number}`}>
+                      {surveyValues.map((value) => (
+                        <button
+                          key={value}
+                          className={currentAnswer === value ? styles.surveyOptionSelected : ''}
+                          type="button"
+                          aria-pressed={currentAnswer === value}
+                          onClick={() => setSurveyAnswers((current) => current.map((item, answerIndex) => answerIndex === index ? value : item))}
+                        >
+                          <span aria-hidden="true">{currentAnswer === value ? '✓' : ''}</span>
+                          {value}%
+                        </button>
+                      ))}
+                    </div>
+                    <div className={styles.surveyPaperActions}>
+                      <button type="button" onClick={() => turnSurveyPage(-1)} aria-label="Pregunta anterior">←</button>
+                      <button
+                        type="button"
+                        disabled={currentAnswer === null}
+                        onClick={() => turnSurveyPage(1)}
+                        aria-label={number === surveyQuestions.length ? 'Finalizar encuesta' : 'Siguiente pregunta'}
+                      >
+                        {number === surveyQuestions.length ? '✓' : '→'}
+                      </button>
                     </div>
                   </div>
-                  <div className={styles.surveyActions}>
-                    <button type="button" onClick={() => setIntroStep((current) => Math.max(0, current - 1))}>Anterior</button>
-                    <button
-                      className={styles.primaryAction}
-                      type="button"
-                      disabled={answer === null}
-                      onClick={() => setIntroStep((current) => current + 1)}
-                    >
-                      {questionNumber === surveyQuestions.length ? 'Finalizar' : 'Siguiente'}
-                    </button>
+                );
+              };
+
+              return (
+                <>
+                  <div className={styles.surveyPageStatic}>
+                    {renderQuestion(questionIndex, question, answer)}
                   </div>
-                </div>
+                  <aside className={styles.surveyCompanion} aria-label="Mensaje de I-Man">
+                    <div className={styles.surveyCompanionBubble}>
+                      <span><i aria-hidden="true" />I-Man dice</span>
+                      <p>{surveyCompanionMessages[questionIndex % surveyCompanionMessages.length]}</p>
+                    </div>
+                    <Image
+                      className={styles.surveyCompanionIris}
+                      src="/images/ensueno-pixel-iris-transparent.png"
+                      alt="I-Man acompañando la encuesta"
+                      width={1254}
+                      height={1254}
+                    />
+                  </aside>
+                </>
               );
             })() : (
-              <div className={`${styles.modalBody} ${styles.surveyComplete}`}>
-                <span className={styles.modalIndex}>Transmisión completada</span>
-                <h2 id="intro-title">Esto no termina aquí.</h2>
-                <p>Si llegaste hasta aquí por curiosidad, has completado el recorrido. Puedes continuar explorando las demás ventanas de Ensueño.</p>
-                <p>Pero si alguna de estas preguntas resonó contigo y sospechas que podrías estar experimentando ensoñación desadaptativa, existen otros caminos por recorrer. Te dejamos algunas rutas de orientación y espacios de atención para comprender mejor lo que estás viviendo.</p>
-                <aside className={styles.supportRoutes} aria-label="Canales gratuitos de orientación en salud mental">
-                  <a className={styles.supportPrimary} href="tel:113"><strong>Línea 113, opción 5</strong></a>
-                  <span>Orientación gratuita en salud mental, disponible las 24 horas.</span>
-                  <div>
-                    <a href="https://wa.me/51955557000" target="_blank" rel="noreferrer"><b>WhatsApp:</b> 955 557 000</a>
-                    <a href="tg://resolve?phone=51952842623"><b>Telegram:</b> 952 842 623</a>
+              <>
+                <div className={styles.surveyFinalPaper}>
+                  <div className={`${styles.modalBody} ${styles.surveyComplete}`}>
+                    <span className={styles.modalIndex}>Transmisión completada</span>
+                    <h2 id="intro-title">Esto no termina aquí.</h2>
+                    <p>Si llegaste hasta aquí por curiosidad, has completado el recorrido. Puedes continuar explorando las demás ventanas de Ensueño.</p>
+                    <p>Pero si alguna de estas preguntas resonó contigo y sospechas que podrías estar experimentando ensoñación desadaptativa, existen otros caminos por recorrer. Te dejamos algunas rutas de orientación y espacios de atención para comprender mejor lo que estás viviendo.</p>
+                    <aside className={styles.supportRoutes} aria-label="Canales gratuitos de orientación en salud mental">
+                      <a className={styles.supportPrimary} href="tel:113"><strong>Línea 113, opción 5</strong></a>
+                      <span>Orientación gratuita en salud mental, disponible las 24 horas.</span>
+                      <div>
+                        <a href="https://wa.me/51955557000" target="_blank" rel="noreferrer"><b>WhatsApp:</b> 955 557 000</a>
+                        <a href="tg://resolve?phone=51952842623"><b>Telegram:</b> 952 842 623</a>
+                      </div>
+                    </aside>
+                    <button type="button" onClick={() => {
+                      setDistorting(false);
+                      setSurveyPending(false);
+                      setSurveyReminderVisible(false);
+                      setMessage('Gracias por responder. Ahora puedes explorar los archivos de Ensueño.');
+                      setIntroStep(surveyQuestions.length + 3);
+                    }}>Entrar a Ensueño</button>
                   </div>
+                </div>
+                <aside className={`${styles.surveyCompanion} ${styles.surveyFinalCompanion}`} aria-label="Mensaje final de I-Man">
+                  <div className={styles.surveyCompanionBubble}>
+                    <span><i aria-hidden="true" />I-Man dice</span>
+                    <p>Has completado esta transmisión. El recorrido puede continuar cuando estés listo.</p>
+                  </div>
+                  <Image
+                    className={styles.surveyCompanionIris}
+                    src="/images/ensueno-pixel-iris-transparent.png"
+                    alt="I-Man al finalizar la encuesta"
+                    width={1254}
+                    height={1254}
+                  />
                 </aside>
-                <button type="button" onClick={() => {
-                  setDistorting(false);
-                  setSurveyPending(false);
-                  setSurveyReminderVisible(false);
-                  setMessage('Gracias por responder. Ahora puedes explorar los archivos de Ensueño.');
-                  setIntroStep(surveyQuestions.length + 3);
-                }}>Entrar a Ensueño</button>
-              </div>
+              </>
             )}
           </div>
         </div>
@@ -350,7 +398,7 @@ export default function Inicio() {
 
       {surveyPending && surveyReminderVisible && !introIsOpen && (
         <div className={styles.modalLayer} role="dialog" aria-modal="true" aria-labelledby="survey-invitation-title" onMouseDown={() => setSurveyReminderVisible(false)}>
-          <div className={`${styles.modal} ${styles.surveyInvitation}`} onMouseDown={(event) => event.stopPropagation()}>
+          <div className={`${styles.modal} ${styles.surveyInvitation} ${styles.surveyPromptModal}`} onMouseDown={(event) => event.stopPropagation()}>
             <div className={styles.modalBar}>I-Man / señal pendiente</div>
             <div className={styles.modalBody}>
               <span className={styles.modalIndex}>Encuesta opcional</span>
@@ -369,47 +417,6 @@ export default function Inicio() {
         </div>
       )}
 
-      {fanzineGateOpen && (
-        <div className={styles.modalLayer} role="dialog" aria-modal="true" aria-labelledby="fanzine-lock-title" onMouseDown={() => setFanzineGateOpen(false)}>
-          <div className={`${styles.modal} ${styles.fanzineGate}`} onMouseDown={(event) => event.stopPropagation()}>
-            <div className={styles.modalBar}>Fanzine / archivo restringido</div>
-            <form className={styles.fanzineGateBody} onSubmit={async (event) => {
-              event.preventDefault();
-              setFanzineLoading(true);
-              setFanzineError('');
-              const response = await fetch('/api/fanzine/unlock', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: fanzinePassword }) }).catch(() => null);
-              const result = await response?.json().catch(() => null) as (FanzineContent & { error?: string }) | null;
-              setFanzineLoading(false);
-              if (!response?.ok || !result) { setFanzineError(result?.error ?? 'No se pudo validar el acceso.'); return; }
-              setFanzineContent({ description: result.description, images: result.images });
-              setFanzineUnlocked(true); setFanzineGateOpen(false); setFanzinePassword(''); setActive('Fanzine');
-              setMessage('Acceso concedido. Los fragmentos del Fanzine acaban de revelarse.');
-            }}>
-              <div className={styles.gateLock} aria-hidden="true">
-                <svg viewBox="0 0 64 64"><rect x="12" y="27" width="40" height="29" rx="6" /><path d="M21 27v-8a11 11 0 0 1 22 0v8" /><circle cx="32" cy="40" r="4" /><path d="M32 44v5" /></svg>
-              </div>
-              <span className={styles.modalIndex}>Señal protegida</span>
-              <h2 id="fanzine-lock-title">Hay algo oculto<br />detrás de este archivo.</h2>
-              <p>Introduce la contraseña para revelar la imagen y recorrer el mapa del fanzine.</p>
-              <label htmlFor="fanzine-password">Contraseña</label>
-              <input
-                id="fanzine-password"
-                type="password"
-                autoComplete="off"
-                autoFocus
-                value={fanzinePassword}
-                onChange={(event) => { setFanzinePassword(event.target.value); setFanzineError(''); }}
-                placeholder="Contraseña"
-              />
-              <div className={styles.gateError} aria-live="polite">{fanzineError}</div>
-              <div className={styles.gateActions}>
-                <button type="button" onClick={() => setFanzineGateOpen(false)}>Cancelar</button>
-                <button className={styles.primaryAction} type="submit" disabled={!fanzinePassword.trim() || fanzineLoading}>{fanzineLoading ? 'Validando…' : 'Desbloquear'}</button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </main>
   );
 }
@@ -418,165 +425,133 @@ function Character({ glitching }: { glitching: boolean }) {
   return (
     <div className={`${styles.character} ${glitching ? styles.characterGlitching : ''}`}>
       <Image
-        className={`${styles.characterImage} ${styles.characterImageClean}`}
-        src={iManClean}
-        alt="I-Man, personaje de Ensueño"
+        className={`${styles.characterImage} ${styles.characterIris}`}
+        src="/images/ensueno-pixel-iris-transparent.png"
+        alt="I-Man, el iris de Ensueño"
+        width={1254}
+        height={1254}
         priority
       />
-      <Image
-        className={`${styles.characterImage} ${styles.characterImageGlitch}`}
-        src="/images/i-man-transparent.png"
-        alt=""
-        aria-hidden="true"
-        width={948}
-        height={1957}
-      />
     </div>
-  );
-}
-
-function TestimonialForm({ onMessage }: { onMessage: (message: string) => void }) {
-  const [status, setStatus] = useState<'idle' | 'sending' | 'success' | 'error'>('idle');
-
-  const submitTestimonial = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setStatus('sending');
-
-    const form = event.currentTarget;
-    const formData = new FormData(form);
-    const response = await fetch('/api/testimonios', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        email: formData.get('email'),
-        fullName: formData.get('fullName'),
-        testimony: formData.get('testimony'),
-        website: formData.get('website'),
-      }),
-    }).catch(() => null);
-
-    if (response?.ok) {
-      form.reset();
-      setStatus('success');
-      onMessage('Tu testimonio fue enviado. Gracias por compartir una parte de tu sueño.');
-      return;
-    }
-
-    setStatus('error');
-    onMessage('No pude enviar tu testimonio. Inténtalo nuevamente en unos minutos.');
-  };
-
-  return (
-    <form className={styles.testimonialForm} onSubmit={submitTestimonial}>
-      <label>
-        Correo electrónico
-        <input name="email" type="email" autoComplete="email" maxLength={160} required placeholder="tu@correo.com" />
-      </label>
-      <label>
-        Apodo
-        <input name="fullName" type="text" autoComplete="name" minLength={3} maxLength={100} required placeholder="Apodo" />
-      </label>
-      <label>
-        Testimonio
-        <textarea name="testimony" minLength={20} maxLength={1200} required rows={5} placeholder="Cuéntanos tu experiencia..." />
-      </label>
-      <label className={styles.honeypot} aria-hidden="true">
-        Sitio web
-        <input name="website" type="text" tabIndex={-1} autoComplete="off" />
-      </label>
-      <div className={styles.formFooter}>
-        <small>Tu correo solo se usará para revisar este testimonio.</small>
-        <button type="submit" disabled={status === 'sending'}>{status === 'sending' ? 'Enviando…' : 'Enviar testimonio'}</button>
-      </div>
-      <div className={styles.formStatus} aria-live="polite">
-        {status === 'success' && '✓ Testimonio enviado correctamente.'}
-        {status === 'error' && 'No se pudo enviar. Revisa la configuración o vuelve a intentarlo.'}
-      </div>
-    </form>
   );
 }
 
 function TestimonialSection({ onMessage, highlightedFolder }: { onMessage: (message: string) => void; highlightedFolder: number }) {
-  const [formOpen, setFormOpen] = useState(false);
-  const [selectedTestimonial, setSelectedTestimonial] = useState<number | null>(null);
+  const [expanded, setExpanded] = useState(true);
+  const [archives, setArchives] = useState<PublicArchive[]>([]);
+  const [selectedArchive, setSelectedArchive] = useState<PublicArchive | null>(null);
+  const [openArchive, setOpenArchive] = useState<OpenArchive | null>(null);
+  const [archivePassword, setArchivePassword] = useState('');
+  const [archiveError, setArchiveError] = useState('');
+  const [archiveLoading, setArchiveLoading] = useState(false);
+  const [archiveImanVisible, setArchiveImanVisible] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/archivos').then((response) => response.ok ? response.json() : null).then((result: { archives?: PublicArchive[] } | null) => setArchives(result?.archives ?? [])).catch(() => setArchives([]));
+  }, []);
+
+  useEffect(() => {
+    let hideTimer = 0;
+    const reveal = () => {
+      setArchiveImanVisible(true);
+      hideTimer = window.setTimeout(() => setArchiveImanVisible(false), 3600);
+    };
+    const firstReveal = window.setTimeout(reveal, 2200);
+    const interval = window.setInterval(reveal, 10500);
+    return () => { window.clearTimeout(firstReveal); window.clearTimeout(hideTimer); window.clearInterval(interval); };
+  }, []);
+
+  const closeArchive = () => { setSelectedArchive(null); setOpenArchive(null); setArchivePassword(''); setArchiveError(''); };
+
+  const unlockArchive = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!selectedArchive) return;
+    setArchiveLoading(true); setArchiveError('');
+    const response = await fetch('/api/archivos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: selectedArchive.id, password: archivePassword }) }).catch(() => null);
+    const result = await response?.json().catch(() => null) as (OpenArchive & { error?: string }) | null;
+    setArchiveLoading(false);
+    if (!response?.ok || !result) { setArchiveError(result?.error ?? 'No se pudo abrir el archivo.'); return; }
+    setOpenArchive(result);
+    setArchivePassword('');
+    onMessage(`Acceso concedido: ${result.title}.`);
+  };
 
   return (
     <div className={styles.testimonialsView}>
-      <span className={styles.index}>02 / Testimonio</span>
-      <h1>Archivos de<br />otros sueños.</h1>
-      <div className={styles.testimonialCta}>
-        <div>
-          <span>Archivo abierto</span>
-          <strong>¿Quieres compartir tu sueño?</strong>
-        </div>
-        <button
-          className={styles.testimonialToggle}
-          type="button"
-          aria-expanded={formOpen}
-          onClick={() => setFormOpen((current) => !current)}
-        >
-          <span aria-hidden="true">{formOpen ? '×' : '+'}</span>
-          {formOpen ? 'Cerrar formulario' : 'Déjanos tu testimonio'}
+      <div className={`${styles.archiveConstellation} ${expanded ? styles.archiveConstellationOpen : ''}`}>
+        {expanded && <svg className={styles.archiveConnections} viewBox="0 0 1000 620" preserveAspectRatio="none" aria-hidden="true">
+          {archives.slice(0, 10).map((archive, index) => <line
+            key={archive.id}
+            x1="500"
+            y1="310"
+            x2={archivePositions[index].x * 10}
+            y2={archivePositions[index].y * 6.2}
+            stroke="#4d347b"
+            strokeWidth="2.5"
+            vectorEffect="non-scaling-stroke"
+            strokeLinecap="round"
+          />)}
+        </svg>}
+        <button className={styles.archiveHub} type="button" onClick={() => setExpanded((current) => !current)} aria-expanded={expanded}>
+          <i className={styles.desktopFolder} aria-hidden="true" />
+          <span>Archivos</span>
         </button>
-      </div>
-      <div className={styles.folderGrid}>
-        {fictionalTestimonials.map((testimonial, index) => (
-          <button className={index === highlightedFolder ? styles.highlightedFolder : ''} key={testimonial.title} type="button" onClick={() => {
-            setFormOpen(false);
-            setSelectedTestimonial(index);
-            onMessage(`Archivo ${String(index + 1).padStart(2,'0')}: ${testimonial.title}.`);
-          }}>
-            <i />
-            <span>Archivo {String(index + 1).padStart(2,'0')}</span>
-          </button>
+        {expanded && archives.slice(0, 10).map((archive, index) => (
+          <div
+            className={styles.archiveSlot}
+            key={archive.id}
+            style={{ gridColumn: archivePositions[index].column, gridRow: archivePositions[index].row }}
+          >
+            <button
+              className={index === highlightedFolder ? styles.highlightedArchiveNode : ''}
+              type="button"
+              onClick={() => { setSelectedArchive(archive); setOpenArchive(null); setArchivePassword(''); setArchiveError(''); onMessage(`Archivo protegido: ${archive.title}.`); }}
+            >
+              <i aria-hidden="true"><b>🔒</b></i>
+              <span>{archive.alias}</span>
+            </button>
+          </div>
         ))}
+        {archives.length === 0 && <p className={styles.archiveEmpty}>Aún no hay archivos publicados.</p>}
+        <aside className={`${styles.archiveIman} ${archiveImanVisible ? styles.archiveImanVisible : ''}`} aria-hidden={!archiveImanVisible} onClick={() => setArchiveImanVisible(false)}>
+          <div className={styles.archiveImanBubble}>Cada documento guarda una voz. Elige uno y descubre su clave.</div>
+          <Image src="/images/ensueno-pixel-iris-transparent.png" alt="I-Man" width={1254} height={1254} />
+        </aside>
       </div>
-      {selectedTestimonial !== null && (
-        <div className={styles.modalLayer} role="dialog" aria-modal="true" aria-labelledby="archive-testimonial-title" onMouseDown={() => setSelectedTestimonial(null)}>
+      {selectedArchive && (
+        <div className={styles.modalLayer} role="dialog" aria-modal="true" aria-labelledby="archive-testimonial-title" onMouseDown={closeArchive}>
           <article className={`${styles.modal} ${styles.archiveModal}`} onMouseDown={(event) => event.stopPropagation()}>
             <div className={styles.testimonialModalBar}>
-              <span>Testimonio / archivo {String(selectedTestimonial + 1).padStart(2, '0')}</span>
-              <button type="button" onClick={() => setSelectedTestimonial(null)} aria-label="Cerrar testimonio">×</button>
+              <span>Ensueño / archivo protegido</span>
+              <button type="button" onClick={closeArchive} aria-label="Cerrar archivo">×</button>
             </div>
-            <div className={styles.archiveContent}>
-              <span className={styles.formIndex}>Relato ficticio · {fictionalTestimonials[selectedTestimonial].alias}</span>
-              <h2 id="archive-testimonial-title">{fictionalTestimonials[selectedTestimonial].title}</h2>
-              <blockquote>“{fictionalTestimonials[selectedTestimonial].text}”</blockquote>
-              <button type="button" onClick={() => setSelectedTestimonial(null)}>Cerrar archivo</button>
-            </div>
+            {openArchive ? <div className={styles.archiveContent}>
+              <span className={styles.formIndex}>Archivo abierto · {openArchive.alias}</span>
+              <h2 id="archive-testimonial-title">{openArchive.title}</h2>
+              <blockquote>“{openArchive.testimony}”</blockquote>
+              <button type="button" onClick={closeArchive}>Cerrar archivo</button>
+            </div> : <form className={styles.archiveUnlockForm} onSubmit={unlockArchive}>
+              <span className={styles.formIndex}>Señal protegida</span>
+              <h2 id="archive-testimonial-title">{selectedArchive.title}</h2>
+              <p>Introduce la contraseña para revelar este testimonio.</p>
+              <label>Contraseña<input type="password" autoFocus value={archivePassword} onChange={(event) => { setArchivePassword(event.target.value); setArchiveError(''); }} required /></label>
+              <div className={styles.gateError} aria-live="polite">{archiveError}</div>
+              <div className={styles.gateActions}><button type="button" onClick={closeArchive}>Cancelar</button><button className={styles.primaryAction} type="submit" disabled={archiveLoading}>{archiveLoading ? 'Validando…' : 'Abrir archivo'}</button></div>
+            </form>}
           </article>
-        </div>
-      )}
-      {formOpen && (
-        <div className={styles.modalLayer} role="dialog" aria-modal="true" aria-labelledby="testimonial-title" onMouseDown={() => setFormOpen(false)}>
-          <div className={`${styles.modal} ${styles.testimonialModal}`} onMouseDown={(event) => event.stopPropagation()}>
-            <div className={styles.testimonialModalBar}>
-              <span>Testimonio / archivo nuevo</span>
-              <button type="button" onClick={() => setFormOpen(false)} aria-label="Cerrar formulario">×</button>
-            </div>
-            <div className={styles.testimonialModalBody}>
-              <div className={styles.testimonialInvite}>
-                <span className={styles.formIndex}>Comparte tu archivo</span>
-                <h2 id="testimonial-title">¿Has ensoñado?</h2>
-                <p>Comparte tu ensoñación con nosotros. El mensaje llegará de manera privada. Si lo deseas, tu experiencia podrá ser leída por otros visitantes de Ensueño.</p>
-              </div>
-              <TestimonialForm onMessage={onMessage} />
-            </div>
-          </div>
         </div>
       )}
     </div>
   );
 }
 
-function renderSection(active: Section, setMessage: (message: string) => void, highlightedFolder: number, onPlaybackChange: (playing: boolean) => void, fanzineContent: FanzineContent | null) {
+function renderSection(active: Section, setMessage: (message: string) => void, highlightedFolder: number, onPlaybackChange: (playing: boolean) => void) {
   if (active === 'Proyecto') return <div className={styles.projectView}>
     <span className={styles.index}>01 / Proyecto</span>
     <h1>¿Qué es la<br />ensoñación<br />desadaptativa?</h1>
     <p>La ensoñación desadaptativa es un fenómeno psicológico que reconstruye la realidad en sus mentes, creando mundos imaginarios con historias tan elaboradas que pueden resultar difíciles de abandonar. Eli Somer, psicólogo clínico que propuso el término en 2002, estudió cómo estas fantasías sirven como vía de escape de lo que no podemos afrontar hasta que interfiere con nuestra vida cotidiana.</p>
     <p>En un país donde la salud mental aún parece ocupar un segundo plano, ciertos fenómenos continúan existiendo incluso sin ser nombrados. Mientras tanto, hay quienes habitan estos mundos en silencio, sin saber que no son los únicos.</p>
   </div>;
-  if (active === 'Testimonio') return <TestimonialSection onMessage={setMessage} highlightedFolder={highlightedFolder} />;
-  if (active === 'Fanzine') return <div className={styles.fanzineView}><span className={styles.index}>03 / Fanzine</span><h1>Encuentra el<br />fragmento.</h1><p>{fanzineContent?.description ?? 'Selecciona un punto para revelar una pieza de la edición limitada.'}</p><div className={styles.fanzineArchive}><div className={styles.fanzineGallery}>{(fanzineContent?.images ?? []).map((src, index) => <figure className={styles.fanzineImage} key={src}><Image src={src} alt={`Fragmento visual ${index + 1} del Fanzine`} width={720} height={480} unoptimized /><figcaption>Imagen / fragmento {String(index + 1).padStart(3, '0')}</figcaption></figure>)}</div><div className={styles.map} aria-label="Mapa interactivo del fanzine">{[18,36,52,68,82].map((left,index) => <button key={left} style={{ left: `${left}%`, top: `${28 + (index % 3) * 20}%` }} type="button" aria-label={`Fragmento ${index + 1}`} onClick={() => setMessage(`Encontraste el fragmento ${index + 1} del fanzine.`)} />)}</div></div></div>;
+  if (active === 'Archivos') return <TestimonialSection onMessage={setMessage} highlightedFolder={highlightedFolder} />;
   return <TransmediaSection onMessage={setMessage} onPlaybackChange={onPlaybackChange} />;
 }

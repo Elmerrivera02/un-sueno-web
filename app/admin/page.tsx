@@ -5,7 +5,7 @@ import { FormEvent, useCallback, useEffect, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { getSupabaseBrowserClient, type TransmediaVideo } from '../../lib/supabase-browser';
 import styles from './admin.module.css';
-import FanzineAdmin from './FanzineAdmin';
+import ArchivesAdmin from './ArchivesAdmin';
 
 function localDateTime(iso: string) {
   const date = new Date(iso);
@@ -37,7 +37,7 @@ export default function AdminPage() {
   const [published, setPublished] = useState(false);
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
-  const [adminSection, setAdminSection] = useState<'fanzine' | 'transmedia'>('fanzine');
+  const [adminSection, setAdminSection] = useState<'archives' | 'transmedia'>('archives');
 
   const loadVideos = useCallback(async () => {
     if (!supabase) return;
@@ -149,10 +149,10 @@ export default function AdminPage() {
     <main className={styles.page}>
       <header><div><span>Ensueño / panel privado</span><h1>Panel de contenidos</h1></div><div className={styles.headerActions}><Link href="/inicio.html">Ver sitio</Link><button onClick={() => supabase.auth.signOut()}>Cerrar sesión</button></div></header>
       <nav className={styles.adminNav} aria-label="Secciones administrativas">
-        <button className={adminSection === 'fanzine' ? styles.adminNavActive : ''} type="button" onClick={() => setAdminSection('fanzine')}><span>01</span>Fanzine</button>
+        <button className={adminSection === 'archives' ? styles.adminNavActive : ''} type="button" onClick={() => setAdminSection('archives')}><span>01</span>Archivos</button>
         <button className={adminSection === 'transmedia' ? styles.adminNavActive : ''} type="button" onClick={() => setAdminSection('transmedia')}><span>02</span>Transmedia</button>
       </nav>
-      {adminSection === 'fanzine' ? <FanzineAdmin userId={user.id} /> : <div className={styles.layout}>
+      {adminSection === 'archives' ? <ArchivesAdmin /> : <div className={styles.layout}>
         <form className={styles.editor} onSubmit={createVideo}>
           <h2>Nuevo estreno</h2>
           <label>Título<input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} required /></label>
