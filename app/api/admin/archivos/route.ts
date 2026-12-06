@@ -30,13 +30,13 @@ export async function POST(request: NextRequest) {
   const alias = body?.alias?.trim() ?? '';
   const testimony = body?.testimony?.trim() ?? '';
   const password = body?.password?.trim() ?? '';
-  if (!title || !alias || testimony.length < 20 || password.length < 4) return NextResponse.json({ error: 'Completa correctamente todos los campos.' }, { status: 400 });
+  if (!title || !alias || testimony.length < 20 || (password.length > 0 && password.length < 4)) return NextResponse.json({ error: 'Completa correctamente los campos. La contraseña debe quedar vacía o tener al menos 4 caracteres.' }, { status: 400 });
 
   const archiveCount = await service.from('dream_archives').select('id', { count: 'exact', head: true });
   if (archiveCount.error) return NextResponse.json({ error: archiveCount.error.message }, { status: 500 });
   if ((archiveCount.count ?? 0) >= 10) return NextResponse.json({ error: 'Se alcanzó el máximo de 10 archivos.' }, { status: 409 });
 
-  const insert = await service.from('dream_archives').insert({ title, alias, testimony, password_hash: hashPassword(password), published: Boolean(body?.published) }).select('id').single();
+  const insert = await service.from('dream_archives').insert({ title, alias, testimony, password_hash: password ? hashPassword(password) : '', published: Boolean(body?.published) }).select('id').single();
   if (insert.error) {
     const missingTable = insert.error.code === 'PGRST205' || insert.error.message.includes('dream_archives');
     return NextResponse.json({ error: missingTable ? 'Falta crear la tabla de Archivos en Supabase. Ejecuta supabase/archives.sql en el SQL Editor.' : insert.error.message }, { status: 500 });

@@ -30,7 +30,7 @@ export default function TransmediaSection({ onMessage, onPlaybackChange }: { onM
     if (!supabase) return;
     let active = true;
     const load = async () => {
-      const { data, error: requestError } = await supabase.from('transmedia_videos').select('*').eq('published', true).order('sort_order').order('unlock_at');
+      const { data, error: requestError } = await supabase.from('transmedia_videos').select('*').eq('published', true).order('sort_order').order('unlock_at').limit(5);
       if (!active) return;
       setError(requestError?.message ?? '');
       setVideos((data ?? []) as TransmediaVideo[]);
@@ -68,36 +68,34 @@ export default function TransmediaSection({ onMessage, onPlaybackChange }: { onM
 
   return (
     <div className={styles.transmediaView}>
-      <span className={styles.index}>04 / Transmedia</span>
-      <h1>Historias en<br />movimiento.</h1>
       {!supabase ? <p className={styles.transmediaNotice}>La programación de estrenos quedará disponible al conectar Supabase.</p> : null}
       {loading ? <p className={styles.transmediaNotice}>Sincronizando transmisiones…</p> : null}
       {error ? <p className={styles.transmediaError}>{error}</p> : null}
-      {!loading && supabase && videos.length === 0 ? <p className={styles.transmediaNotice}>I-Man todavía no ha programado una nueva transmisión.</p> : null}
-      <div className={styles.mediaGrid}>
-        {videos.map((video, index) => {
+      {!loading && !error && videos.length === 0 ? <p className={styles.transmediaNotice}>Aún no hay ventanas publicadas.</p> : null}
+      <div className={styles.windowsDesktop} aria-label="Ventanas de Ensueño">
+        {videos.slice(0, 5).map((video) => {
           const countdown = remainingTime(video.unlock_at, now);
           const unlocked = countdown.difference === 0;
           return (
             <button
-              className={unlocked ? styles.mediaUnlocked : styles.mediaLocked}
+              className={`${styles.retroWindow} ${!unlocked ? styles.retroWindowLocked : ''}`}
               key={video.id}
               type="button"
-              onClick={() => openVideo(video)}
-              style={video.thumbnail_url ? { backgroundImage: `linear-gradient(145deg,rgba(10,42,43,.78),rgba(8,23,24,.9)),url(${video.thumbnail_url})` } : undefined}
+              onClick={() => void openVideo(video)}
             >
-              <i aria-hidden="true">{unlocked ? '▶' : '⌛'}</i>
-              <strong>{video.title}</strong>
-              <small>{video.description || 'Un nuevo fragmento está a punto de revelarse.'}</small>
-              {unlocked ? <span>Disponible ahora</span> : (
-                <div className={styles.countdown} aria-label={`Se desbloquea en ${countdown.days} días, ${countdown.hours} horas, ${countdown.minutes} minutos y ${countdown.seconds} segundos`}>
-                  <b>{String(countdown.days).padStart(2, '0')}<em>días</em></b>
-                  <b>{String(countdown.hours).padStart(2, '0')}<em>hrs</em></b>
-                  <b>{String(countdown.minutes).padStart(2, '0')}<em>min</em></b>
-                  <b>{String(countdown.seconds).padStart(2, '0')}<em>seg</em></b>
-                </div>
-              )}
-              <span>Experiencia {String(index + 1).padStart(2, '0')}</span>
+              <span className={styles.retroWindowBar} aria-hidden="true"><i />− □ ×</span>
+              <span
+                className={styles.retroWindowContent}
+                style={video.thumbnail_url ? { backgroundImage: `linear-gradient(rgba(248,247,242,.72),rgba(248,247,242,.72)),url(${video.thumbnail_url})` } : undefined}
+              >
+                {unlocked ? <i className={styles.retroPlay} aria-hidden="true" /> : <em className={styles.retroCountdown}>
+                  <b>{String(countdown.days).padStart(2, '0')}d</b>
+                  <b>{String(countdown.hours).padStart(2, '0')}h</b>
+                  <b>{String(countdown.minutes).padStart(2, '0')}m</b>
+                  <b>{String(countdown.seconds).padStart(2, '0')}s</b>
+                </em>}
+              </span>
+              <small>{video.title}</small>
             </button>
           );
         })}
@@ -105,7 +103,7 @@ export default function TransmediaSection({ onMessage, onPlaybackChange }: { onM
       {playing ? (
         <div className={styles.videoModal} role="dialog" aria-modal="true" aria-label={`Reproduciendo ${playing.title}`} onMouseDown={closeVideo}>
           <div onMouseDown={(event) => event.stopPropagation()}>
-            <header><span>Transmisión desbloqueada</span><button type="button" onClick={closeVideo} aria-label="Cerrar video">×</button></header>
+            <header><span>Ventana desbloqueada</span><button type="button" onClick={closeVideo} aria-label="Cerrar video">×</button></header>
             <video src={playing.url} controls autoPlay playsInline />
             <h2>{playing.title}</h2>
           </div>

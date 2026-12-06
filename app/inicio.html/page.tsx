@@ -7,9 +7,9 @@ import { FormEvent, useEffect, useRef, useState } from 'react';
 import styles from './inicio.module.css';
 import TransmediaSection from './TransmediaSection';
 
-const sections = ['Proyecto', 'Archivos', 'Transmedia'] as const;
+const sections = ['Proyecto', 'Archivos', 'Ventanas'] as const;
 type Section = (typeof sections)[number];
-type PublicArchive = { id: string; title: string; alias: string; sort_order: number; created_at: string };
+type PublicArchive = { id: string; title: string; alias: string; sort_order: number; created_at: string; protected: boolean };
 type OpenArchive = PublicArchive & { testimony: string };
 
 const surveyQuestions = [
@@ -34,10 +34,9 @@ const surveyQuestions = [
 const surveyValues = [20, 40, 60, 80, 100] as const;
 
 const surveyCompanionMessages = [
-  'No hay una respuesta correcta. Elige el porcentaje que mejor represente tu experiencia.',
-  'Tómate un momento. Piensa en lo que ocurre normalmente, no solo en un día particular.',
-  'Puedes avanzar a tu ritmo. I-Man guardará cada respuesta dentro de este recorrido.',
-  'Observa la pregunta con calma y marca la opción que sientas más cercana.',
+  'Tómate un momento y responde con sinceridad. No hay respuestas correctas o incorrectas.',
+  'Concéntrate. Lee cada pregunta con calma, yo estaré aquí.',
+  'Ya casi. Solo quedan unas preguntas más.',
 ] as const;
 
 const archivePositions = [
@@ -63,23 +62,23 @@ const surveyInvitations = [
   },
 ] as const;
 
-const ambientMessages: Record<Section, readonly string[]> = {
-  Proyecto: [
-    'Cada archivo guarda una pista. Mira despacio; algunas ideas aparecen cuando dejas de buscarlas.',
-    'Este universo nació entre recuerdos, imágenes y preguntas que todavía siguen despiertas.',
-    'No todo lo que ves tiene una sola lectura. Elige un fragmento y construye la tuya.',
-  ],
-  Archivos: [
-    'Cada carpeta pertenece a una voz distinta. Abre una y escucha lo que soñó.',
-    'Los testimonios convierten experiencias privadas en rastros compartidos.',
-    'Tal vez una de estas historias se parezca más a la tuya de lo que imaginas.',
-  ],
-  Transmedia: [
-    'Estas historias cambian cuando pasan de la imagen al sonido y al movimiento.',
-    'Reproduce otro fragmento. Cada formato abre una entrada diferente al mismo sueño.',
-    'Una historia también puede esconderse entre silencios, cortes y repeticiones.',
-  ],
-};
+const welcomeBubbleMessages = [
+  'Tengo un par de preguntas para ti. ¿Te animas a responder?',
+  'He encontrado algo más para ti. Responde unas preguntas y explora tu relación con la imaginación.',
+  'He estado observando muchos mundos, pero todavía no conozco el tuyo. ¿Te animas a responder unas preguntas?',
+  '¿Y si dedicaras unos minutos a explorar tu propia imaginación? Puedes comenzar con el test.',
+] as const;
+
+const folderBubbleMessages = [
+  'Veo que sigues por aquí. ¿Ya exploraste los otros fragmentos de este universo?',
+  'Creo que hay algo más que deberías ver. Date una vuelta por el apartado Ventanas.',
+  '¿Crees que eso es todo? Hay otros espacios que podrían interesarte.',
+  'Algunos registros se encuentran en otros espacios. Puedes seguir sus rastros desde el apartado Ventanas.',
+  'Tengo un par de preguntas para ti. ¿Te animas a responder? Prueba el test.',
+  'He encontrado algo más para ti. Responde unas preguntas y explora tu relación con la imaginación.',
+  'He estado observando muchos mundos, pero todavía no conozco el tuyo. ¿Te animas a responder unas preguntas?',
+  '¿Y si dedicaras unos minutos a explorar tu propia imaginación? Puedes comenzar con el test.',
+] as const;
 
 export default function Inicio() {
   const router = useRouter();
@@ -93,10 +92,14 @@ export default function Inicio() {
   const [sound, setSound] = useState(false);
   const [distorting, setDistorting] = useState(false);
   const [transmediaPlaybackOpen, setTransmediaPlaybackOpen] = useState(false);
+  const [sectionImanVisible, setSectionImanVisible] = useState(false);
+  const [welcomeBubbleMessageIndex, setWelcomeBubbleMessageIndex] = useState(0);
   const [highlightedFolder, setHighlightedFolder] = useState(0);
   const [surveyPending, setSurveyPending] = useState(false);
   const [surveyReminderVisible, setSurveyReminderVisible] = useState(false);
   const [surveyInvitationIndex, setSurveyInvitationIndex] = useState(0);
+  const [surveyCompanionMessageIndex, setSurveyCompanionMessageIndex] = useState(0);
+  const [surveyCompanionBubbleVisible, setSurveyCompanionBubbleVisible] = useState(true);
   const [message, setMessage] = useState('Bienvenid@. Soy I-Man, una entidad que contempla los sueños.');
   const introIsOpen = introStep <= surveyQuestions.length + 2;
 
@@ -141,44 +144,100 @@ export default function Inicio() {
   }, [active]);
 
   useEffect(() => {
-    if (introIsOpen) return;
+    if (!contentOpen || active === 'Archivos') {
+      setSectionImanVisible(false);
+      return;
+    }
+
+    let hideTimer = 0;
+    const reveal = () => {
+      setSectionImanVisible(true);
+      hideTimer = window.setTimeout(() => setSectionImanVisible(false), 6000);
+    };
+    const firstReveal = window.setTimeout(reveal, 2200);
+    const revealInterval = window.setInterval(reveal, 10500);
+
+    return () => {
+      window.clearTimeout(firstReveal);
+      window.clearTimeout(hideTimer);
+      window.clearInterval(revealInterval);
+    };
+  }, [active, contentOpen]);
+
+  useEffect(() => {
+    if (contentOpen) return;
+    const messageInterval = window.setInterval(() => {
+      setWelcomeBubbleMessageIndex((current) => (current + 1) % welcomeBubbleMessages.length);
+    }, 8000);
+    return () => window.clearInterval(messageInterval);
+  }, [contentOpen]);
+
+  useEffect(() => {
+    if (introIsOpen || !contentOpen) return;
 
     const rotateMessage = () => {
-      messageCycleRef.current += 1;
-      const shouldInviteToSurvey = surveyPending && messageCycleRef.current % 3 === 0;
-
-      if (shouldInviteToSurvey) {
-        setSurveyInvitationIndex((Math.floor(messageCycleRef.current / 3) - 1) % surveyInvitations.length);
-        setDistorting(false);
-        setSurveyReminderVisible(true);
-        return;
-      }
-
-      const options = ambientMessages[active];
-      setMessage(options[Math.floor(Math.random() * options.length)]);
+      setMessage((current) => {
+        const alternatives = folderBubbleMessages.filter((item) => item !== current);
+        return alternatives[Math.floor(Math.random() * alternatives.length)];
+      });
       setSurveyReminderVisible(false);
     };
 
-    const messageInterval = window.setInterval(rotateMessage, 7000);
+    const messageInterval = window.setInterval(rotateMessage, 10000);
     return () => window.clearInterval(messageInterval);
-  }, [active, introIsOpen, surveyPending]);
+  }, [active, contentOpen, introIsOpen]);
+
+  useEffect(() => {
+    const questionIndex = introStep - 2;
+    if (questionIndex < 0 || questionIndex >= surveyQuestions.length) return;
+
+    const finalQuestions = questionIndex >= surveyQuestions.length - 3;
+    let hideTimer = 0;
+    let showTimer = 0;
+    let cancelled = false;
+
+    setSurveyCompanionMessageIndex(finalQuestions ? Math.floor(Math.random() * surveyCompanionMessages.length) : 0);
+    setSurveyCompanionBubbleVisible(true);
+
+    const startCycle = () => {
+      hideTimer = window.setTimeout(() => {
+        setSurveyCompanionBubbleVisible(false);
+        showTimer = window.setTimeout(() => {
+          if (cancelled) return;
+          setSurveyCompanionMessageIndex((current) => {
+            if (!finalQuestions) return current === 0 ? 1 : 0;
+            const nextOffset = 1 + Math.floor(Math.random() * (surveyCompanionMessages.length - 1));
+            return (current + nextOffset) % surveyCompanionMessages.length;
+          });
+          setSurveyCompanionBubbleVisible(true);
+          startCycle();
+        }, 5000);
+      }, 6000);
+    };
+
+    startCycle();
+    return () => {
+      cancelled = true;
+      window.clearTimeout(hideTimer);
+      window.clearTimeout(showTimer);
+    };
+  }, [introStep]);
 
   const chooseSection = (section: Section) => {
-    const copy: Record<Section, string> = {
-      Proyecto: 'Aquí conocerás el origen de este universo y la idea que lo mantiene despierto.',
-      Archivos: 'Abre la carpeta y descubre los testimonios protegidos que contiene.',
-      Transmedia: 'Historias que se expanden entre imagen, sonido, texto y movimiento.',
-    };
-    if (section !== active) {
-      setActive(section);
-      setMessage(copy[section]);
-    }
+    setActive(section);
+    setMessage(folderBubbleMessages[Math.floor(Math.random() * folderBubbleMessages.length)]);
     setSurveyReminderVisible(false);
     setContentOpen(true);
   };
 
   const turnSurveyPage = (direction: 1 | -1) => {
-    setIntroStep((current) => Math.max(1, current + direction));
+    if (direction === -1 && introStep <= 2) {
+      setSurveyPending(false);
+      setSurveyReminderVisible(false);
+      setIntroStep(surveyQuestions.length + 3);
+      return;
+    }
+    setIntroStep((current) => current + direction);
   };
 
   if (!entryValidated) return null;
@@ -188,13 +247,31 @@ export default function Inicio() {
       <div className={styles.noise} aria-hidden="true" />
       <div className={styles.glitchLayer} aria-hidden="true" />
       <header className={styles.header}>
-        <Link className={styles.logo} href="/" aria-label="Volver a la portada">
-          <span className={styles.logoTopline}>
-            <span className={styles.logoDream} data-text="ensueñ">ensueñ</span>
-            <Image className={styles.logoIris} src="/images/ensueno-pixel-iris-transparent.png" alt="" width={1254} height={1254} priority />
-          </span>
-          <span className={styles.logoCom}>com</span>
-        </Link>
+        <div className={styles.logoCluster}>
+          <Link className={styles.logo} href="/" aria-label="Volver a la portada">
+            <span className={styles.logoTopline}>
+              <span className={styles.logoDream} data-text="ensueñ">ensueñ</span>
+              <Image className={styles.logoIris} src="/images/ensueno-pixel-iris-transparent.png" alt="" width={1254} height={1254} priority />
+            </span>
+            <span className={styles.logoCom}>.dev</span>
+          </Link>
+          {!contentOpen && (
+            <button
+              className={styles.desktopWelcomeBubble}
+              type="button"
+              onClick={() => {
+                setSurveyAnswers(Array(surveyQuestions.length).fill(null));
+                setSurveyPending(false);
+                setSurveyReminderVisible(false);
+                setDistorting(false);
+                setIntroStep(2);
+              }}
+            >
+              <span>{welcomeBubbleMessages[welcomeBubbleMessageIndex]}</span>
+              <b>Click aquí</b>
+            </button>
+          )}
+        </div>
         <nav className={styles.nav} aria-label="Navegación principal">
           {sections.map((section) => (
             <button
@@ -212,22 +289,6 @@ export default function Inicio() {
         <Link className={styles.backHome} href="/" aria-label="Volver a la pantalla inicial">
           <span aria-hidden="true">←</span> Volver al inicio
         </Link>
-        {!contentOpen && (
-          <>
-            <Image
-              className={styles.desktopIrisLarge}
-              src="/images/ensueno-pixel-iris-transparent.png"
-              alt=""
-              aria-hidden="true"
-              width={1254}
-              height={1254}
-              priority
-            />
-            <div className={styles.desktopWelcomeBubble} aria-hidden="true">
-              Selecciona una carpeta para comenzar.
-            </div>
-          </>
-        )}
       </header>
 
       <aside className={styles.socials} aria-label="Redes y sonido">
@@ -243,15 +304,15 @@ export default function Inicio() {
       </aside>
 
       {contentOpen && (
-        <section className={`${styles.stage} ${active === 'Archivos' ? styles.archiveStage : ''}`} role="dialog" aria-modal="true" aria-label={`Carpeta ${active}`}>
+        <section key={active} className={`${styles.stage} ${active === 'Archivos' ? styles.archiveStage : ''} ${active === 'Proyecto' ? styles.projectStage : ''} ${active === 'Ventanas' ? styles.windowsStage : ''}`} role="dialog" aria-modal="true" aria-label={`Carpeta ${active}`}>
           <div className={styles.contentWindowBar}>
-            <span>Ensueño / {active}</span>
+            {active !== 'Proyecto' && <span>Ensueño / {active}</span>}
             <button type="button" onClick={() => setContentOpen(false)} aria-label="Cerrar carpeta">×</button>
           </div>
-          {active === 'Archivos' && <button className={styles.archiveStageClose} type="button" onClick={() => setContentOpen(false)}>← Volver a las carpetas</button>}
-          <div ref={contentPanelRef} className={styles.contentPanel}>{renderSection(active, setMessage, highlightedFolder, handlePlaybackChange)}</div>
-          {active !== 'Archivos' && <Character glitching={distorting && !introIsOpen && !transmediaPlaybackOpen} />}
-          {active !== 'Archivos' && <div className={styles.speech}>
+          {(active === 'Archivos' || active === 'Proyecto' || active === 'Ventanas') && <button className={styles.archiveStageClose} type="button" onClick={() => setContentOpen(false)}>← Volver a las carpetas</button>}
+          <div ref={contentPanelRef} className={styles.contentPanel}>{renderSection(active, setMessage, message, highlightedFolder, handlePlaybackChange)}</div>
+          {active !== 'Archivos' && <Character glitching={distorting && !introIsOpen && !transmediaPlaybackOpen} visible={sectionImanVisible} />}
+          {active !== 'Archivos' && <div className={`${styles.speech} ${styles.sectionImanTransition} ${sectionImanVisible ? styles.sectionImanVisible : styles.sectionImanHidden}`}>
             <span className={styles.speaker}><i aria-hidden="true" />I-Man dice</span>
             <p>{message}</p>
           </div>}
@@ -260,32 +321,21 @@ export default function Inicio() {
 
       {introStep <= surveyQuestions.length + 2 && (
         <div className={styles.modalLayer} role="dialog" aria-modal="true" aria-labelledby="intro-title">
-          <div key={introStep} className={`${styles.modal} ${introStep > 0 ? styles.surveyModal : ''} ${introStep <= 1 ? styles.surveyPromptModal : ''} ${introStep === 0 ? styles.welcomePaperModal : ''} ${introStep >= 2 && introStep <= surveyQuestions.length + 1 ? styles.surveyQuestionModal : ''} ${introStep === surveyQuestions.length + 2 ? styles.surveyFinalModal : ''}`}>
-            <div className={styles.modalBar}>{introStep <= 1 ? 'Inicio / transmisión 001' : 'Encuesta / transmisión 002'}</div>
+          <div key={introStep} className={`${styles.modal} ${introStep >= 2 ? styles.surveyModal : ''} ${introStep === 0 ? styles.surveyPromptModal : ''} ${introStep === 0 ? styles.welcomePaperModal : ''} ${introStep >= 2 && introStep <= surveyQuestions.length + 1 ? styles.surveyQuestionModal : ''} ${introStep === surveyQuestions.length + 2 ? styles.surveyFinalModal : ''}`}>
+            <div className={styles.modalBar}>{introStep === 0 ? 'Inicio / transmisión 001' : 'Encuesta / transmisión 002'}</div>
             {introStep === 0 ? (
               <div className={styles.modalBody}>
                 <span className={styles.modalIndex}>Hola de Nuevo</span>
                 <h2 id="intro-title">BIENVENIDO<br />AL MUNDO DE ENSUEÑO.</h2>
                 <p>Ensueño explora las ideas que aparecen cuando la realidad se mezcla con la imaginación. Aquí cada fragmento abre una forma diferente de mirar.</p>
-                <button type="button" onClick={() => { setDistorting(false); setIntroStep(1); }}>Siguiente</button>
+                <button type="button" onClick={() => {
+                  setDistorting(false);
+                  setSurveyPending(false);
+                  setSurveyReminderVisible(false);
+                  setIntroStep(surveyQuestions.length + 3);
+                }}>Siguiente</button>
               </div>
-            ) : introStep === 1 ? (
-              <div className={styles.modalBody}>
-                <span className={styles.modalIndex}>Encuesta opcional</span>
-                <h2 id="intro-title">¿Te animas<br />a responder?</h2>
-                <p>Es un cuestionario de 16 preguntas que explora la frecuencia, intensidad y características de la ensoñación desadaptativa. Descubre qué tanto se manifiesta en tu día a día.</p>
-                <div className={styles.modalChoices}>
-                  <button type="button" onClick={() => setIntroStep(2)}>Sí, comenzar</button>
-                  <button type="button" onClick={() => {
-                    setDistorting(false);
-                    setSurveyPending(true);
-                    setSurveyReminderVisible(false);
-                    setMessage('Está bien. Recorre los archivos; yo te acompañaré con algunas pistas durante el camino.');
-                    setIntroStep(surveyQuestions.length + 3);
-                  }}>Ahora no</button>
-                </div>
-              </div>
-            ) : introStep <= surveyQuestions.length + 1 ? (() => {
+            ) : introStep >= 2 && introStep <= surveyQuestions.length + 1 ? (() => {
               const questionIndex = introStep - 2;
               const question = surveyQuestions[questionIndex];
               const answer = surveyAnswers[questionIndex];
@@ -338,9 +388,9 @@ export default function Inicio() {
                     {renderQuestion(questionIndex, question, answer)}
                   </div>
                   <aside className={styles.surveyCompanion} aria-label="Mensaje de I-Man">
-                    <div className={styles.surveyCompanionBubble}>
+                    <div className={`${styles.surveyCompanionBubble} ${surveyCompanionBubbleVisible ? '' : styles.surveyCompanionBubbleHidden}`}>
                       <span><i aria-hidden="true" />I-Man dice</span>
-                      <p>{surveyCompanionMessages[questionIndex % surveyCompanionMessages.length]}</p>
+                      <p>{surveyCompanionMessages[surveyCompanionMessageIndex]}</p>
                     </div>
                     <Image
                       className={styles.surveyCompanionIris}
@@ -380,7 +430,7 @@ export default function Inicio() {
                 <aside className={`${styles.surveyCompanion} ${styles.surveyFinalCompanion}`} aria-label="Mensaje final de I-Man">
                   <div className={styles.surveyCompanionBubble}>
                     <span><i aria-hidden="true" />I-Man dice</span>
-                    <p>Has completado esta transmisión. El recorrido puede continuar cuando estés listo.</p>
+                    <p>Supongo que ahora tienes algunas cosas en qué pensar.</p>
                   </div>
                   <Image
                     className={styles.surveyCompanionIris}
@@ -396,34 +446,13 @@ export default function Inicio() {
         </div>
       )}
 
-      {surveyPending && surveyReminderVisible && !introIsOpen && (
-        <div className={styles.modalLayer} role="dialog" aria-modal="true" aria-labelledby="survey-invitation-title" onMouseDown={() => setSurveyReminderVisible(false)}>
-          <div className={`${styles.modal} ${styles.surveyInvitation} ${styles.surveyPromptModal}`} onMouseDown={(event) => event.stopPropagation()}>
-            <div className={styles.modalBar}>I-Man / señal pendiente</div>
-            <div className={styles.modalBody}>
-              <span className={styles.modalIndex}>Encuesta opcional</span>
-              <h2 id="survey-invitation-title">{surveyInvitations[surveyInvitationIndex].title}</h2>
-              <p>{surveyInvitations[surveyInvitationIndex].text}</p>
-              <div className={styles.modalChoices}>
-                <button type="button" onClick={() => setSurveyReminderVisible(false)}>Seguir explorando</button>
-                <button className={styles.primaryAction} type="button" onClick={() => {
-                  setSurveyReminderVisible(false);
-                  setMessage('Buena decisión. Observa con atención y responde desde tu propia experiencia.');
-                  setIntroStep(2);
-                }}>Realizar encuesta</button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
     </main>
   );
 }
 
-function Character({ glitching }: { glitching: boolean }) {
+function Character({ glitching, visible }: { glitching: boolean; visible: boolean }) {
   return (
-    <div className={`${styles.character} ${glitching ? styles.characterGlitching : ''}`}>
+    <div className={`${styles.character} ${styles.sectionImanTransition} ${visible ? styles.sectionImanVisible : styles.sectionImanHidden} ${glitching ? styles.characterGlitching : ''}`}>
       <Image
         className={`${styles.characterImage} ${styles.characterIris}`}
         src="/images/ensueno-pixel-iris-transparent.png"
@@ -436,7 +465,7 @@ function Character({ glitching }: { glitching: boolean }) {
   );
 }
 
-function TestimonialSection({ onMessage, highlightedFolder }: { onMessage: (message: string) => void; highlightedFolder: number }) {
+function TestimonialSection({ onMessage, bubbleMessage, highlightedFolder }: { onMessage: (message: string) => void; bubbleMessage: string; highlightedFolder: number }) {
   const [expanded, setExpanded] = useState(true);
   const [archives, setArchives] = useState<PublicArchive[]>([]);
   const [selectedArchive, setSelectedArchive] = useState<PublicArchive | null>(null);
@@ -454,7 +483,7 @@ function TestimonialSection({ onMessage, highlightedFolder }: { onMessage: (mess
     let hideTimer = 0;
     const reveal = () => {
       setArchiveImanVisible(true);
-      hideTimer = window.setTimeout(() => setArchiveImanVisible(false), 3600);
+      hideTimer = window.setTimeout(() => setArchiveImanVisible(false), 6000);
     };
     const firstReveal = window.setTimeout(reveal, 2200);
     const interval = window.setInterval(reveal, 10500);
@@ -463,17 +492,27 @@ function TestimonialSection({ onMessage, highlightedFolder }: { onMessage: (mess
 
   const closeArchive = () => { setSelectedArchive(null); setOpenArchive(null); setArchivePassword(''); setArchiveError(''); };
 
-  const unlockArchive = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!selectedArchive) return;
+  const requestArchive = async (archive: PublicArchive, passwordValue: string) => {
     setArchiveLoading(true); setArchiveError('');
-    const response = await fetch('/api/archivos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: selectedArchive.id, password: archivePassword }) }).catch(() => null);
+    const response = await fetch('/api/archivos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: archive.id, password: passwordValue }) }).catch(() => null);
     const result = await response?.json().catch(() => null) as (OpenArchive & { error?: string }) | null;
     setArchiveLoading(false);
     if (!response?.ok || !result) { setArchiveError(result?.error ?? 'No se pudo abrir el archivo.'); return; }
     setOpenArchive(result);
     setArchivePassword('');
     onMessage(`Acceso concedido: ${result.title}.`);
+  };
+
+  const selectArchive = (archive: PublicArchive) => {
+    setSelectedArchive(archive); setOpenArchive(null); setArchivePassword(''); setArchiveError('');
+    onMessage(archive.protected ? `Archivo protegido: ${archive.title}.` : `Abriendo archivo: ${archive.title}.`);
+    if (!archive.protected) void requestArchive(archive, '');
+  };
+
+  const unlockArchive = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!selectedArchive) return;
+    await requestArchive(selectedArchive, archivePassword);
   };
 
   return (
@@ -505,39 +544,43 @@ function TestimonialSection({ onMessage, highlightedFolder }: { onMessage: (mess
             <button
               className={index === highlightedFolder ? styles.highlightedArchiveNode : ''}
               type="button"
-              onClick={() => { setSelectedArchive(archive); setOpenArchive(null); setArchivePassword(''); setArchiveError(''); onMessage(`Archivo protegido: ${archive.title}.`); }}
+              onClick={() => selectArchive(archive)}
             >
-              <i aria-hidden="true"><b>🔒</b></i>
+              <i aria-hidden="true">{archive.protected && <b>🔒</b>}</i>
               <span>{archive.alias}</span>
             </button>
           </div>
         ))}
         {archives.length === 0 && <p className={styles.archiveEmpty}>Aún no hay archivos publicados.</p>}
         <aside className={`${styles.archiveIman} ${archiveImanVisible ? styles.archiveImanVisible : ''}`} aria-hidden={!archiveImanVisible} onClick={() => setArchiveImanVisible(false)}>
-          <div className={styles.archiveImanBubble}>Cada documento guarda una voz. Elige uno y descubre su clave.</div>
+          <div className={styles.archiveImanBubble}>{bubbleMessage}</div>
           <Image src="/images/ensueno-pixel-iris-transparent.png" alt="I-Man" width={1254} height={1254} />
         </aside>
       </div>
       {selectedArchive && (
         <div className={styles.modalLayer} role="dialog" aria-modal="true" aria-labelledby="archive-testimonial-title" onMouseDown={closeArchive}>
-          <article className={`${styles.modal} ${styles.archiveModal}`} onMouseDown={(event) => event.stopPropagation()}>
+          <article className={`${styles.modal} ${styles.archiveModal} ${openArchive ? styles.archiveReadingModal : ''}`} onMouseDown={(event) => event.stopPropagation()}>
             <div className={styles.testimonialModalBar}>
-              <span>Ensueño / archivo protegido</span>
+              <span>Ensueño / archivo</span>
               <button type="button" onClick={closeArchive} aria-label="Cerrar archivo">×</button>
             </div>
             {openArchive ? <div className={styles.archiveContent}>
               <span className={styles.formIndex}>Archivo abierto · {openArchive.alias}</span>
               <h2 id="archive-testimonial-title">{openArchive.title}</h2>
               <blockquote>“{openArchive.testimony}”</blockquote>
-              <button type="button" onClick={closeArchive}>Cerrar archivo</button>
-            </div> : <form className={styles.archiveUnlockForm} onSubmit={unlockArchive}>
+            </div> : selectedArchive.protected ? <form className={styles.archiveUnlockForm} onSubmit={unlockArchive}>
               <span className={styles.formIndex}>Señal protegida</span>
               <h2 id="archive-testimonial-title">{selectedArchive.title}</h2>
               <p>Introduce la contraseña para revelar este testimonio.</p>
               <label>Contraseña<input type="password" autoFocus value={archivePassword} onChange={(event) => { setArchivePassword(event.target.value); setArchiveError(''); }} required /></label>
               <div className={styles.gateError} aria-live="polite">{archiveError}</div>
               <div className={styles.gateActions}><button type="button" onClick={closeArchive}>Cancelar</button><button className={styles.primaryAction} type="submit" disabled={archiveLoading}>{archiveLoading ? 'Validando…' : 'Abrir archivo'}</button></div>
-            </form>}
+            </form> : <div className={styles.archiveUnlockForm}>
+              <span className={styles.formIndex}>Archivo de acceso libre</span>
+              <h2 id="archive-testimonial-title">{selectedArchive.title}</h2>
+              <p>{archiveLoading ? 'Abriendo archivo…' : archiveError || 'Preparando el contenido…'}</p>
+              <div className={styles.gateActions}><button type="button" onClick={closeArchive}>Cerrar</button></div>
+            </div>}
           </article>
         </div>
       )}
@@ -545,13 +588,15 @@ function TestimonialSection({ onMessage, highlightedFolder }: { onMessage: (mess
   );
 }
 
-function renderSection(active: Section, setMessage: (message: string) => void, highlightedFolder: number, onPlaybackChange: (playing: boolean) => void) {
+function renderSection(active: Section, setMessage: (message: string) => void, bubbleMessage: string, highlightedFolder: number, onPlaybackChange: (playing: boolean) => void) {
   if (active === 'Proyecto') return <div className={styles.projectView}>
-    <span className={styles.index}>01 / Proyecto</span>
-    <h1>¿Qué es la<br />ensoñación<br />desadaptativa?</h1>
-    <p>La ensoñación desadaptativa es un fenómeno psicológico que reconstruye la realidad en sus mentes, creando mundos imaginarios con historias tan elaboradas que pueden resultar difíciles de abandonar. Eli Somer, psicólogo clínico que propuso el término en 2002, estudió cómo estas fantasías sirven como vía de escape de lo que no podemos afrontar hasta que interfiere con nuestra vida cotidiana.</p>
-    <p>En un país donde la salud mental aún parece ocupar un segundo plano, ciertos fenómenos continúan existiendo incluso sin ser nombrados. Mientras tanto, hay quienes habitan estos mundos en silencio, sin saber que no son los únicos.</p>
+    <h1>¿Dónde te encuentras?</h1>
+    <p>Te encuentras en <strong>ENSUEÑO.DEV</strong>, un espacio donde la realidad y los mundos imaginados se encuentran. Este archivo nace de una necesidad: observar y dar a conocer algo que muchas veces pasa desapercibido, la ensoñación desadaptativa.</p>
+    <p>A menudo, imaginar se entiende como una experiencia inofensiva, un refugio al que podemos acudir cuando la realidad no parece suficiente. Pero, ¿qué ocurre cuando ese refugio deja de serlo? Detrás de algunos mundos imaginarios pueden existir situaciones difíciles de afrontar, emociones que no encuentran respuesta y realidades que aún necesitan ser atendidas.</p>
+    <p>Por eso, este espacio no busca idealizar los mundos imaginarios, sino acercarse a lo que puede existir detrás de ellos. Aquí encontrarás información sobre la ensoñación desadaptativa, testimonios, un test y fragmentos de este universo ficcional.</p>
+    <p>Todo esto forma parte de un universo que conecta lo real con lo onírico y lo digital. Quizás algunas cosas te resulten familiares; otras podrían parecerte completamente ajenas. Yo me encargo de observar y archivar estas manifestaciones. Soy <strong>I-MAN</strong>, y este es el lugar donde reúno aquello que merece ser visto.</p>
+    <p className={styles.projectWelcome}>Bienvenid@</p>
   </div>;
-  if (active === 'Archivos') return <TestimonialSection onMessage={setMessage} highlightedFolder={highlightedFolder} />;
+  if (active === 'Archivos') return <TestimonialSection onMessage={setMessage} bubbleMessage={bubbleMessage} highlightedFolder={highlightedFolder} />;
   return <TransmediaSection onMessage={setMessage} onPlaybackChange={onPlaybackChange} />;
 }

@@ -52,6 +52,7 @@
 .archiveAdminLayout { display: grid; grid-template-columns: minmax(24rem,31rem) minmax(0,1fr); align-items: start; gap: clamp(1.5rem,3vw,3rem); width: min(100%,92rem); margin: 1rem auto 0; }
 .archiveAdminLayout .editor { gap: .38rem; padding: .85rem 1rem; }
 .archiveAdminLayout .editor textarea { min-height: 5.5rem; max-height: 8rem; }
+.archiveAdminLayout .editor label small { display: block; margin-top: .3rem; color: #607778; font-size: .72rem; font-weight: 400; line-height: 1.35; letter-spacing: 0; text-transform: none; }
 .archiveAdminLayout .primary { margin-top: .15rem; }
 .fanzineEditor { width: 100%; }
 .eyebrow { color: #557273; font-size: .58rem; font-weight: 800; letter-spacing: .15em; text-transform: uppercase; }

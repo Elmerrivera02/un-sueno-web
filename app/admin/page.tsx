@@ -84,6 +84,10 @@ export default function AdminPage() {
   async function createVideo(event: FormEvent) {
     event.preventDefault();
     if (!supabase || !user || !videoFile || !unlockAt) return;
+    if (videos.length >= 5) {
+      setMessage('Solo puedes tener hasta cinco ventanas. Elimina una para crear otra.');
+      return;
+    }
     setSaving(true);
     setMessage('Subiendo video…');
     try {
@@ -168,7 +172,7 @@ export default function AdminPage() {
               <span className={styles.switch} aria-hidden="true"><i /></span>
               <span className={styles.checkCopy}><strong>Publicar tarjeta</strong><small>Mostrar contador en la web</small></span>
             </label>
-            <button className={styles.primary} type="submit" disabled={saving}>{saving ? 'Guardando…' : 'Programar video'}</button>
+            <button className={styles.primary} type="submit" disabled={saving || videos.length >= 5}>{saving ? 'Guardando…' : videos.length >= 5 ? 'Límite de 5 alcanzado' : 'Programar video'}</button>
           </div>
           <p className={styles.status}>{message}</p>
         </form>
