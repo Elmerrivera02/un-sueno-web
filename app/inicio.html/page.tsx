@@ -89,7 +89,6 @@ export default function Inicio() {
   const [contentOpen, setContentOpen] = useState(false);
   const [introStep, setIntroStep] = useState(0);
   const [surveyAnswers, setSurveyAnswers] = useState<(number | null)[]>(() => Array(surveyQuestions.length).fill(null));
-  const [sound, setSound] = useState(false);
   const [distorting, setDistorting] = useState(false);
   const [transmediaPlaybackOpen, setTransmediaPlaybackOpen] = useState(false);
   const [sectionImanVisible, setSectionImanVisible] = useState(false);
@@ -286,21 +285,13 @@ export default function Inicio() {
             </button>
           ))}
         </nav>
-        <Link className={styles.backHome} href="/" aria-label="Volver a la pantalla inicial">
-          <span aria-hidden="true">←</span> Volver al inicio
-        </Link>
       </header>
 
-      <aside className={styles.socials} aria-label="Redes y sonido">
-        <button className={styles.socialLink} type="button" aria-label={sound ? 'Desactivar sonido' : 'Activar sonido'} aria-pressed={sound} onClick={() => setSound(!sound)}>
-          <svg className={styles.volumeIcon} aria-hidden="true" viewBox="0 0 16 16">
-            <path d="M6.72 3.55A.5.5 0 0 1 7 4v8a.5.5 0 0 1-.81.39L3.83 10.5H1.5A.5.5 0 0 1 1 10V6a.5.5 0 0 1 .5-.5h2.33l2.36-1.89a.5.5 0 0 1 .53-.06Z" />
-            {sound ? <><path d="M8.7 4.82a4.5 4.5 0 0 1 0 6.36L8 10.48a3.5 3.5 0 0 0 0-4.96l.7-.7Z" /><path d="M10.12 3.4a6.5 6.5 0 0 1 0 9.2l-.71-.71a5.5 5.5 0 0 0 0-7.78l.71-.71Z" /><path d="M11.54 1.99a8.5 8.5 0 0 1 0 12.02l-.71-.71a7.5 7.5 0 0 0 0-10.6l.71-.71Z" /></> : <path d="m9.2 6.25 3.3 3.5m0-3.5-3.3 3.5" className={styles.muteMark} />}
-          </svg>
-        </button>
-        <a className={styles.socialLink} href="#instagram" aria-label="Instagram"><svg className={styles.instagramIcon} aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4.25" /><circle className={styles.instagramDot} cx="17.4" cy="6.7" r="1.15" /></svg></a>
+      <aside className={styles.socials} aria-label="Redes sociales">
+        <a className={styles.socialLink} href="https://www.instagram.com/mundosquenoexisten?dmpr=dmYyM3hmejc2cmxt&utm_source=qr" target="_blank" rel="noreferrer" aria-label="Instagram de Mundos que no existen"><svg className={styles.instagramIcon} aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4.25" /><circle className={styles.instagramDot} cx="17.4" cy="6.7" r="1.15" /></svg></a>
         <a className={styles.socialLink} href="#tiktok" aria-label="TikTok"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M9 0h1.98c.144.715.54 1.617 1.235 2.512C12.895 3.389 13.797 4 15 4v2c-1.753 0-3.07-.814-4-1.829V11a5 5 0 1 1-5-5v2a3 3 0 1 0 3 3z" /></svg></a>
         <a className={styles.socialLink} href="#youtube" aria-label="YouTube"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M8.051 1.999h.089c.822.003 4.987.033 6.11.335a2.01 2.01 0 0 1 1.415 1.42C15.99 5.014 16 7.45 16 7.68c-.001.194-.01 2.766-.335 4.003a2.01 2.01 0 0 1-1.415 1.42c-1.16.312-5.569.334-6.18.335h-.142c-.611-.001-5.02-.023-6.18-.335a2.01 2.01 0 0 1-1.415-1.419C.01 10.46 0 7.893 0 7.68c.002-.215.01-2.666.335-3.926a2.01 2.01 0 0 1 1.415-1.42C2.91 2.022 7.32 2 7.93 2zm-1.65 3.21v4.818l4.156-2.408z" /></svg></a>
+        <a className={styles.socialLink} href="#roblox" aria-label="Roblox"><svg aria-hidden="true" viewBox="0 0 16 16"><path fillRule="evenodd" d="M3.15.85 15.15 3.1 12.9 15.15.85 12.9 3.15.85Zm3.4 4.65-.75 3.95 3.95.75.75-3.95-3.95-.75Z" /></svg></a>
       </aside>
 
       {contentOpen && (

@@ -11,9 +11,9 @@ button { font: inherit; }
 .start-button:disabled { cursor: default; }
 .start-glitch { position: absolute; inset: 0; z-index: 3; visibility: hidden; overflow: hidden; background: #000; opacity: 0; pointer-events: none; }
 .glitch-noise, .glitch-scanline { position: absolute; inset: -12%; }
-.glitch-noise { background-color: #000; background-image: repeating-linear-gradient(0deg,transparent 0 3px,rgba(223,255,255,.18) 3px 4px,transparent 4px 9px), repeating-linear-gradient(90deg,transparent 0 11px,rgba(216,252,255,.8) 11px 14px,transparent 14px 39px); filter: contrast(2.6) brightness(1.25); }
+.glitch-noise { background-color: #000; background-image: repeating-linear-gradient(0deg,transparent 0 3px,rgba(223,255,255,.18) 3px 4px,transparent 4px 9px), repeating-linear-gradient(0deg,transparent 0 17px,rgba(216,252,255,.8) 17px 20px,transparent 20px 47px); filter: contrast(2.6) brightness(1.25); }
 .glitch-noise-a { opacity: .8; clip-path: polygon(0 0,100% 0,100% 9%,0 7%,0 18%,100% 16%,100% 31%,0 34%,0 44%,100% 45%,100% 53%,0 51%,0 67%,100% 64%,100% 78%,0 81%,0 94%,100% 91%,100% 100%,0 100%); }
-.glitch-noise-b { opacity: .55; background-size: 7px 13px,53px 5px; filter: contrast(4) brightness(1.5) hue-rotate(155deg); mix-blend-mode: screen; }
+.glitch-noise-b { opacity: .55; background-size: 100% 13px,100% 47px; filter: contrast(4) brightness(1.5) hue-rotate(155deg); mix-blend-mode: screen; }
 .glitch-noise-c { inset: 0; opacity: .45; background-image: linear-gradient(transparent 46%,rgba(235,255,255,.85) 48%,rgba(30,68,72,.55) 50%,transparent 53%), repeating-linear-gradient(0deg,transparent 0 7px,rgba(255,255,255,.1) 7px 8px); background-size: 100% 31%,100% 100%; filter: blur(.4px); }
 .glitch-scanline { left: -5%; right: -5%; top: 42%; bottom: auto; height: 5px; background: rgba(235,255,255,.72); box-shadow: 0 -4px 14px rgba(180,245,255,.65),0 5px 18px rgba(255,255,255,.5); }
 .is-starting .start-button { animation: start-button-out .16s steps(2,end) forwards; }
