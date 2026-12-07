@@ -32,10 +32,10 @@ export default function AdminPage() {
   const [videos, setVideos] = useState<TransmediaVideo[]>([]);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [thumbnailUrl, setThumbnailUrl] = useState('');
   const [unlockAt, setUnlockAt] = useState('');
   const [published, setPublished] = useState(false);
   const [videoFile, setVideoFile] = useState<File | null>(null);
+  const [videoUrl, setVideoUrl] = useState('');
   const [saving, setSaving] = useState(false);
   const [adminSection, setAdminSection] = useState<'archives' | 'transmedia'>('archives');
 
@@ -83,26 +83,40 @@ export default function AdminPage() {
 
   async function createVideo(event: FormEvent) {
     event.preventDefault();
-    if (!supabase || !user || !videoFile || !unlockAt) return;
+    if (!supabase || !user || !unlockAt) return;
+    const externalUrl = videoUrl.trim();
+    if (!videoFile && !externalUrl) {
+      setMessage('Adjunta un archivo o ingresa la URL del contenido.');
+      return;
+    }
     if (videos.length >= 5) {
       setMessage('Solo puedes tener hasta cinco ventanas. Elimina una para crear otra.');
       return;
     }
     setSaving(true);
-    setMessage('Subiendo video…');
+    setMessage(externalUrl ? 'Guardando enlace…' : 'Subiendo video…');
+    let uploadedPath = '';
     try {
-      const safeName = videoFile.name.replace(/[^a-zA-Z0-9._-]/g, '-');
-      const path = `${user.id}/${createUploadId()}-${safeName}`;
-      const upload = await supabase.storage.from('transmedia-videos').upload(path, videoFile, { contentType: videoFile.type, upsert: false });
-      if (upload.error) {
-        setMessage(upload.error.message);
-        return;
+      let path = '';
+      if (externalUrl) {
+        const parsedUrl = new URL(externalUrl);
+        if (!['http:', 'https:'].includes(parsedUrl.protocol)) throw new Error('La URL debe comenzar con http:// o https://.');
+        path = `url:${parsedUrl.toString()}`;
+      } else if (videoFile) {
+        const safeName = videoFile.name.replace(/[^a-zA-Z0-9._-]/g, '-');
+        path = `${user.id}/${createUploadId()}-${safeName}`;
+        const upload = await supabase.storage.from('transmedia-videos').upload(path, videoFile, { contentType: videoFile.type, upsert: false });
+        if (upload.error) {
+          setMessage(upload.error.message);
+          return;
+        }
+        uploadedPath = path;
       }
 
       const insert = await supabase.from('transmedia_videos').insert({
         title,
         description: description || null,
-        thumbnail_url: thumbnailUrl || null,
+        thumbnail_url: null,
         video_path: path,
         unlock_at: new Date(unlockAt).toISOString(),
         published,
@@ -110,15 +124,15 @@ export default function AdminPage() {
       });
 
       if (insert.error) {
-        await supabase.storage.from('transmedia-videos').remove([path]);
+        if (uploadedPath) await supabase.storage.from('transmedia-videos').remove([uploadedPath]);
         setMessage(insert.error.message);
       } else {
         setTitle('');
         setDescription('');
-        setThumbnailUrl('');
         setUnlockAt('');
         setPublished(false);
         setVideoFile(null);
+        setVideoUrl('');
         setMessage('Video programado correctamente.');
         await loadVideos();
       }
@@ -139,7 +153,7 @@ export default function AdminPage() {
   async function deleteVideo(video: TransmediaVideo) {
     if (!supabase || !window.confirm(`¿Eliminar “${video.title}”?`)) return;
     const { error } = await supabase.from('transmedia_videos').delete().eq('id', video.id);
-    if (!error) await supabase.storage.from('transmedia-videos').remove([video.video_path]);
+    if (!error && !video.video_path.startsWith('url:')) await supabase.storage.from('transmedia-videos').remove([video.video_path]);
     setMessage(error ? error.message : 'Video eliminado.');
     if (!error) await loadVideos();
   }
@@ -161,11 +175,9 @@ export default function AdminPage() {
           <h2>Nuevo estreno</h2>
           <label>Título<input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} required /></label>
           <label>Descripción<textarea value={description} onChange={(event) => setDescription(event.target.value)} rows={2} /></label>
-          <div className={styles.fieldGrid}>
-            <label>URL de portada<input type="url" value={thumbnailUrl} onChange={(event) => setThumbnailUrl(event.target.value)} placeholder="https://…" /></label>
-            <label>Fecha y hora<input type="datetime-local" value={unlockAt} onChange={(event) => setUnlockAt(event.target.value)} required /></label>
-          </div>
-          <label>Archivo de video<input type="file" accept="video/*" onChange={(event) => setVideoFile(event.target.files?.[0] ?? null)} required /></label>
+          <label>Fecha y hora<input type="datetime-local" value={unlockAt} onChange={(event) => setUnlockAt(event.target.value)} required /></label>
+          <label>Archivo de video (opcional)<input type="file" accept="video/*" onChange={(event) => setVideoFile(event.target.files?.[0] ?? null)} /></label>
+          <label>O URL del contenido<input type="url" value={videoUrl} onChange={(event) => setVideoUrl(event.target.value)} placeholder="https://youtube.com/... o https://.../video.mp4" /></label>
           <div className={styles.publishPanel}>
             <label className={styles.check}>
               <input type="checkbox" checked={published} onChange={(event) => setPublished(event.target.checked)} />
