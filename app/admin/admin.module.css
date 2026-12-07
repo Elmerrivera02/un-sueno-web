@@ -7,7 +7,7 @@
 .login { display: grid; gap: 1rem; }
 .login label,.editor label { display: grid; gap: .3rem; color: #426566; font-size: .62rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
 .login input,.editor input,.editor textarea,.videoRow input { width: 100%; padding: .48rem .58rem; border: 1px solid #89a0a0; background: #fff; color: #173f40; font: inherit; }
-.page { padding: clamp(1rem,2vw,2rem); }
+.page { height: 100svh; padding: clamp(1rem,2vw,2rem) clamp(1rem,2vw,2rem) 4rem; overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-gutter: stable; }
 .page > header,.layout { width: min(100%,92rem); margin-inline: auto; }
 .page header { display: flex; align-items: center; justify-content: space-between; gap: 2rem; padding: 0 0 .85rem; border-bottom: 1px solid #759090; }
 .page header h1 { max-width: 48rem; margin: .3rem 0 0; font-size: clamp(2.15rem,3.4vw,3.25rem); line-height: .92; letter-spacing: -.055em; }
