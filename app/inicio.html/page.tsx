@@ -41,10 +41,11 @@ const surveyCompanionMessages = [
 
 const archivePositions = [
   { x: 10, y: 16.7, column: 1, row: 1 }, { x: 30, y: 16.7, column: 2, row: 1 },
+  { x: 50, y: 16.7, column: 3, row: 1 },
   { x: 70, y: 16.7, column: 4, row: 1 }, { x: 90, y: 16.7, column: 5, row: 1 },
   { x: 90, y: 50, column: 5, row: 2 }, { x: 90, y: 83.3, column: 5, row: 3 },
   { x: 70, y: 83.3, column: 4, row: 3 }, { x: 30, y: 83.3, column: 2, row: 3 },
-  { x: 10, y: 83.3, column: 1, row: 3 }, { x: 10, y: 50, column: 1, row: 2 },
+  { x: 10, y: 83.3, column: 1, row: 3 },
 ] as const;
 
 const surveyInvitations = [
@@ -456,6 +457,56 @@ function Character({ glitching, visible }: { glitching: boolean; visible: boolea
   );
 }
 
+function TestimonialForm({ onMessage }: { onMessage: (message: string) => void }) {
+  const [status, setStatus] = useState<'idle' | 'sending' | 'success' | 'error'>('idle');
+  const [errorMessage, setErrorMessage] = useState('');
+
+  const submitTestimonial = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setStatus('sending');
+    setErrorMessage('');
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    const response = await fetch('/api/testimonios', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: formData.get('email'),
+        fullName: formData.get('fullName'),
+        testimony: formData.get('testimony'),
+        website: formData.get('website'),
+      }),
+    }).catch(() => null);
+    const result = await response?.json().catch(() => null) as { error?: string } | null;
+
+    if (response?.ok) {
+      form.reset();
+      setStatus('success');
+      onMessage('Tu testimonio fue enviado. Gracias por compartir una parte de tu sueño.');
+      return;
+    }
+
+    setStatus('error');
+    setErrorMessage(result?.error ?? 'No se pudo enviar. Inténtalo nuevamente en unos minutos.');
+    onMessage('No pude enviar tu testimonio. Inténtalo nuevamente en unos minutos.');
+  };
+
+  return <form className={styles.testimonialForm} onSubmit={submitTestimonial}>
+    <label>Correo electrónico<input name="email" type="email" autoComplete="email" maxLength={160} required placeholder="tu@correo.com" /></label>
+    <label>Nombre completo<input name="fullName" type="text" autoComplete="name" minLength={3} maxLength={100} required placeholder="Nombres y apellidos" /></label>
+    <label>Testimonio<textarea name="testimony" minLength={20} maxLength={1200} required rows={5} placeholder="Cuéntanos tu experiencia..." /></label>
+    <label className={styles.honeypot} aria-hidden="true">Sitio web<input name="website" type="text" tabIndex={-1} autoComplete="off" /></label>
+    <div className={styles.formFooter}>
+      <small>Tu correo solo se usará para revisar este testimonio.</small>
+      <button type="submit" disabled={status === 'sending'}>{status === 'sending' ? 'Enviando…' : 'Enviar testimonio'}</button>
+    </div>
+    <div className={styles.formStatus} aria-live="polite">
+      {status === 'success' && '✓ Testimonio enviado correctamente.'}
+      {status === 'error' && errorMessage}
+    </div>
+  </form>;
+}
+
 function TestimonialSection({ onMessage, bubbleMessage, highlightedFolder }: { onMessage: (message: string) => void; bubbleMessage: string; highlightedFolder: number }) {
   const [expanded, setExpanded] = useState(true);
   const [archives, setArchives] = useState<PublicArchive[]>([]);
@@ -465,6 +516,7 @@ function TestimonialSection({ onMessage, bubbleMessage, highlightedFolder }: { o
   const [archiveError, setArchiveError] = useState('');
   const [archiveLoading, setArchiveLoading] = useState(false);
   const [archiveImanVisible, setArchiveImanVisible] = useState(false);
+  const [testimonialFormOpen, setTestimonialFormOpen] = useState(false);
 
   useEffect(() => {
     fetch('/api/archivos').then((response) => response.ok ? response.json() : null).then((result: { archives?: PublicArchive[] } | null) => setArchives(result?.archives ?? [])).catch(() => setArchives([]));
@@ -482,6 +534,11 @@ function TestimonialSection({ onMessage, bubbleMessage, highlightedFolder }: { o
   }, []);
 
   const closeArchive = () => { setSelectedArchive(null); setOpenArchive(null); setArchivePassword(''); setArchiveError(''); };
+  const openTestimonialForm = () => {
+    closeArchive();
+    setTestimonialFormOpen(true);
+    onMessage('Este archivo está abierto para ti. Comparte tu experiencia con I-Man.');
+  };
 
   const requestArchive = async (archive: PublicArchive, passwordValue: string) => {
     setArchiveLoading(true); setArchiveError('');
@@ -510,6 +567,7 @@ function TestimonialSection({ onMessage, bubbleMessage, highlightedFolder }: { o
     <div className={styles.testimonialsView}>
       <div className={`${styles.archiveConstellation} ${expanded ? styles.archiveConstellationOpen : ''}`}>
         {expanded && <svg className={styles.archiveConnections} viewBox="0 0 1000 620" preserveAspectRatio="none" aria-hidden="true">
+          <line x1="500" y1="310" x2="100" y2="310" stroke="#4d347b" strokeWidth="2.5" vectorEffect="non-scaling-stroke" strokeLinecap="round" />
           {archives.slice(0, 10).map((archive, index) => <line
             key={archive.id}
             x1="500"
@@ -526,6 +584,12 @@ function TestimonialSection({ onMessage, bubbleMessage, highlightedFolder }: { o
           <i className={styles.desktopFolder} aria-hidden="true" />
           <span>Archivos</span>
         </button>
+        {expanded && <div className={`${styles.archiveSlot} ${styles.testimonialArchiveSlot}`}>
+          <button type="button" onClick={openTestimonialForm} aria-label="Enviar un testimonio a I-Man">
+            <i aria-hidden="true"><b className={styles.archivePlus}>+</b></i>
+            <span>Tu testimonio</span>
+          </button>
+        </div>}
         {expanded && archives.slice(0, 10).map((archive, index) => (
           <div
             className={styles.archiveSlot}
@@ -575,6 +639,22 @@ function TestimonialSection({ onMessage, bubbleMessage, highlightedFolder }: { o
           </article>
         </div>
       )}
+      {testimonialFormOpen && <div className={styles.modalLayer} role="dialog" aria-modal="true" aria-labelledby="testimonial-form-title" onMouseDown={() => setTestimonialFormOpen(false)}>
+        <article className={`${styles.modal} ${styles.testimonialModal}`} onMouseDown={(event) => event.stopPropagation()}>
+          <div className={styles.testimonialModalBar}>
+            <span>Ensueño / comparte tu archivo</span>
+            <button type="button" onClick={() => setTestimonialFormOpen(false)} aria-label="Cerrar formulario">×</button>
+          </div>
+          <div className={styles.testimonialModalBody}>
+            <div className={styles.testimonialInvite}>
+              <span className={styles.formIndex}>Comparte tu archivo</span>
+              <h2 id="testimonial-form-title">Déjanos tu experiencia</h2>
+              <p>Escribe aquello que soñaste o imaginaste. El mensaje llegará de manera privada al correo de I-Man.</p>
+            </div>
+            <TestimonialForm onMessage={onMessage} />
+          </div>
+        </article>
+      </div>}
     </div>
   );
 }
